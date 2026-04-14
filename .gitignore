@@ -37,6 +37,9 @@ dist/
 # Logs
 *.log
 
+# Uploads
+uploads/
+
 # OS files
 .DS_Store
 Thumbs.db

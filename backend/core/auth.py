@@ -91,3 +91,14 @@ async def get_current_active_user(current_user: UserModel = Depends(get_current_
     if not current_user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
     return current_user
+
+
+async def get_current_admin_user(
+    current_user: UserModel = Depends(get_current_active_user)
+) -> UserModel:
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+    return current_user

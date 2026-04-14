@@ -5,9 +5,9 @@ Uses split architecture: backend/ (API layer) + ai_engine/ (AI layer)
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from ai_engine.db.sqlite import engine as ai_engine, Base as AiBase
 from backend.api.v1 import routes_chat, routes_admin, health, routes_user
 from backend.db.api.sqlite import engine as api_engine, Base as ApiBase
-from ai_engine.db.sqlite import engine as ai_engine, Base as AiBase
 
 # Create database tables
 ApiBase.metadata.create_all(bind=api_engine)
@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
         version="1.0.0",
         description="AI-powered chat API with split backend/ai_engine architecture"
     )
-    
+
     # Add CORS middleware
     app.add_middleware(
         CORSMiddleware,
@@ -30,12 +30,13 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    
+
     # Include API routers
     app.include_router(health.router, prefix="/health", tags=["Health"])
     app.include_router(routes_user.router, prefix="/api/v1/auth", tags=["Authentication"])
     app.include_router(routes_chat.router, prefix="/api/v1/chat", tags=["Chat"])
-    
+    app.include_router(routes_admin.router, prefix="/api/v1/admin", tags=["Admin"])
+
     @app.get("/")
     def root():
         return {
@@ -44,7 +45,7 @@ def create_app() -> FastAPI:
             "architecture": "backend + ai_engine",
             "docs": "/docs"
         }
-    
+
     return app
 
 
