@@ -2,6 +2,9 @@
 
 Uses split architecture: backend/ (API layer) + ai_engine/ (AI layer)
 """
+from dotenv import load_dotenv
+load_dotenv()  # Load .env before any imports that use OpenAI
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
