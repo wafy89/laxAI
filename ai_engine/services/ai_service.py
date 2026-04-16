@@ -52,16 +52,8 @@ async def build_context_messages(user_id: str) -> list:
             keep_recent=MAX_RECENT_MESSAGES
         )
 
-        print(f"  Messages to summarize: {len(to_summarize)}")
-        print(f"  Recent messages to keep: {len(to_keep)}")
-
         # Get existing summary
         stored_summary = get_stored_summary(user_id)
-
-        if stored_summary:
-            print(f"  Existing summary: {stored_summary[:100]}...")
-        else:
-            print(f"  No existing summary")
 
         # If there are new messages to summarize, update the summary
         if to_summarize:
@@ -75,8 +67,6 @@ async def build_context_messages(user_id: str) -> list:
 
             # Generate new summary (one-time cost)
             new_summary = await generate_summary(context_to_summarize)
-
-            print(f"  New summary generated: {new_summary[:100]}...")
 
             # Get last message ID for tracking
             last_msg_id = to_summarize[-1].id if hasattr(to_summarize[-1], 'id') else None
@@ -102,13 +92,9 @@ async def build_context_messages(user_id: str) -> list:
         recent_messages = [m for m in to_keep if not isinstance(m, SystemMessage)]
         context_messages.extend(recent_messages)
 
-        print(f"  Final context: 1 summary + {len(recent_messages)} recent messages\n")
-
         return context_messages
     else:
         # Under token limit, use all messages as-is
-        print(
-            f"\n[NO SUMMARIZATION NEEDED] User: {user_id} - {len(all_messages)} messages, {count_messages_tokens(all_messages)} tokens\n")
         return all_messages
 
 
@@ -135,12 +121,6 @@ async def process_chat(user_id: str, prompt: str) -> str:
 
     # Build optimized context (with summarization if needed)
     context_messages = await build_context_messages(user_id)
-
-    # Debug: log token savings
-    original_tokens = count_messages_tokens(message_history.messages)
-    context_tokens = count_messages_tokens(context_messages)
-    print(
-        f"[Token Savings] Original: {original_tokens}, Sent to LLM: {context_tokens}, Saved: {original_tokens - context_tokens}")
 
     # Get AI response with optimized context
     response = llm.invoke(context_messages)

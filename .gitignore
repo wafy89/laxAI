@@ -41,7 +41,6 @@ dist/
 uploads/
 
 # Vector DB
-chroma_db/
 faiss_index/
 
 # OS files
