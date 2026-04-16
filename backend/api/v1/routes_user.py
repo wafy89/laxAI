@@ -61,7 +61,12 @@ def login(login_data: LoginRequest, response: Response, db: Session = Depends(ge
         max_age=1800  # 30 minutes
     )
 
-    return {"message": "Login successful", "user_id": str(user.id)}
+    return {
+        "message": "Login successful",
+        "user_id": str(user.id),
+        "role": user.role,
+        "email": user.email
+    }
 
 
 @router.post("/logout")

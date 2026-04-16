@@ -1,13 +1,11 @@
-import os
-
 from fastapi import APIRouter, HTTPException, Depends
 
+from ai_engine.services.ai_service import process_chat, is_ai_configured
+from ai_engine.services.chat_history_service import get_user_chat_history
 from backend.core.auth import get_current_active_user
 from backend.db.api.models import UserModel
 from backend.schemas.ai import AIRequest, AIResponse
 from backend.schemas.chat import ChatHistory
-from ai_engine.services.ai_service import process_chat, is_ai_configured
-from ai_engine.services.chat_history_service import get_user_chat_history
 
 router = APIRouter()
 

@@ -40,6 +40,10 @@ dist/
 # Uploads
 uploads/
 
+# Vector DB
+chroma_db/
+faiss_index/
+
 # OS files
 .DS_Store
 Thumbs.db

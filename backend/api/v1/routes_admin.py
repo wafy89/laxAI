@@ -74,13 +74,71 @@ async def upload_file(
     db.commit()
     db.refresh(file_record)
 
+    # Auto-embed file into RAG vector store
+    embedding_result = {"embedded": False, "chunks": 0, "error": None}
+    try:
+        from ai_engine.services.rag_service import load_and_embed_file
+        result = load_and_embed_file(file_record.file_path, file_record.id)
+        if "error" in result:
+            embedding_result["error"] = result["error"]
+        else:
+            embedding_result["embedded"] = True
+            embedding_result["chunks"] = result.get("chunks_added", 0)
+    except Exception as e:
+        embedding_result["error"] = str(e)
+
     return {
-        "message": "File uploaded successfully",
+        "message": "File uploaded and embedded successfully" if embedding_result[
+            "embedded"] else "File uploaded but embedding failed",
         "file_id": file_record.id,
         "filename": safe_filename,
         "original_filename": file.filename,
         "size_bytes": file_size,
         "path": str(file_path),
         "uploaded_by": current_user.email,
-        "uploaded_at": file_record.uploaded_at.isoformat()
+        "uploaded_at": file_record.uploaded_at.isoformat(),
+        "embedding": embedding_result
     }
+
+
+@router.get("/vector-store-info")
+async def get_vector_store_info(
+        current_user: UserModel = Depends(get_current_admin_user)
+):
+    """
+    Debug endpoint: Show all documents in the vector store.
+    Admin only.
+    """
+    try:
+        from ai_engine.db.vector_store import get_documents_store
+        vector_store = get_documents_store()
+
+        # Get all documents (with empty query to get everything)
+        all_docs = vector_store.similarity_search("", k=100)
+
+        # Group by source file
+        sources = {}
+        for doc in all_docs:
+            source = doc.metadata.get('source', 'Unknown')
+            if source not in sources:
+                sources[source] = {
+                    "chunks": 0,
+                    "legal_units": [],
+                    "total_chars": 0
+                }
+            sources[source]["chunks"] += 1
+            sources[source]["total_chars"] += len(doc.page_content)
+            if doc.metadata.get('legal_unit'):
+                unit = f"{doc.metadata.get('legal_unit')} {doc.metadata.get('unit_number', '')}"
+                if unit not in sources[source]["legal_units"]:
+                    sources[source]["legal_units"].append(unit)
+
+        return {
+            "total_chunks": len(all_docs),
+            "sources": sources
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get vector store info: {str(e)}"
+        )
