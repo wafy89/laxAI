@@ -13,8 +13,7 @@ from ai_engine.services.summarization_service import (
 )
 from ai_engine.services.token_counter import (
     should_summarize,
-    split_messages_for_summarization,
-    count_messages_tokens
+    split_messages_for_summarization
 )
 
 # Main LLM for responses
@@ -31,8 +30,9 @@ MAX_RECENT_MESSAGES = 4  # Keep last N messages verbatim
 async def build_context_messages(user_id: str) -> list:
     """
     Build optimized context for LLM:
-    - Use stored summary for old context (cheap)
+    - Use stored summary for old context (cheap) - optional
     - Keep recent messages verbatim (accurate)
+    Returns: List of non-system messages only (system message added separately)
     """
     message_history = get_message_history(user_id)
     all_messages = message_history.messages
@@ -42,10 +42,6 @@ async def build_context_messages(user_id: str) -> list:
 
     # Check if we need to summarize
     if should_summarize(all_messages):
-        print(f"\n[SUMMARIZATION TRIGGERED] User: {user_id}")
-        print(f"  Total messages: {len(all_messages)}")
-        print(f"  Total tokens: {count_messages_tokens(all_messages)}")
-
         # Split: old messages to summarize, recent to keep
         to_summarize, to_keep = split_messages_for_summarization(
             all_messages,
@@ -75,27 +71,12 @@ async def build_context_messages(user_id: str) -> list:
             update_summary(user_id, new_summary, str(last_msg_id))
             stored_summary = new_summary
 
-        # Build final context: [Summary as System] + [Recent messages]
-        context_messages = []
-        if stored_summary:
-            context_messages.append(
-                SystemMessage(
-                    content=f"You are a helpful AI assistant. Previous conversation context: {stored_summary}"
-                )
-            )
-        else:
-            context_messages.append(
-                SystemMessage(content="You are a helpful AI assistant. Be concise and helpful.")
-            )
-
-        # Add recent messages (skip system if it was first)
+        # Build final context: return recent messages only (no system message here)
         recent_messages = [m for m in to_keep if not isinstance(m, SystemMessage)]
-        context_messages.extend(recent_messages)
-
-        return context_messages
+        return recent_messages
     else:
-        # Under token limit, use all messages as-is
-        return all_messages
+        # Under token limit, use all messages as-is (skip system messages)
+        return [m for m in all_messages if not isinstance(m, SystemMessage)]
 
 
 async def process_chat(user_id: str, prompt: str) -> str:
@@ -103,6 +84,7 @@ async def process_chat(user_id: str, prompt: str) -> str:
     Process chat with smart context management:
     1. Full history saved to SQL (for display)
     2. Summarized context sent to LLM (for cost savings)
+    3. RAG context retrieved and injected for legal questions
     """
     # Get message history
     message_history = get_message_history(user_id)
@@ -110,17 +92,38 @@ async def process_chat(user_id: str, prompt: str) -> str:
     # Initialize summary record if needed
     get_or_create_summary(user_id)
 
-    # Initialize system message if completely new conversation
-    if not message_history.messages:
-        message_history.add_message(
-            SystemMessage(content="You are a helpful AI assistant. Be concise and helpful.")
-        )
-
     # Add user message to history (permanent storage)
     message_history.add_user_message(prompt.strip())
 
-    # Build optimized context (with summarization if needed)
+    # Retrieve relevant documents from vector store (RAG)
+    retrieved_context = []
+    try:
+        from ai_engine.db.vector_store import get_documents_store
+        vector_store = get_documents_store()
+        retrieved_context = vector_store.similarity_search(prompt.strip(), k=3)
+    except Exception as rag_error:
+        print(f"RAG retrieval error (non-blocking): {rag_error}")
+
+    # Build optimized context (chat history only, no system message)
     context_messages = await build_context_messages(user_id)
+
+    # Get stored summary for conversation context
+    stored_summary = get_stored_summary(user_id)
+
+    # Add ONE system message based on context
+    if retrieved_context:
+        # RAG context takes priority for legal questions
+        rag_prompt = build_rag_system_prompt(retrieved_context)
+        context_messages.insert(0, SystemMessage(content=rag_prompt))
+    elif stored_summary:
+        # Include conversation summary if available
+        context_messages.insert(0, SystemMessage(
+            content=f"You are a legal assistant AI. Previous conversation context: {stored_summary}"
+        ))
+    else:
+        # Generic system message for new conversations
+        context_messages.insert(0, SystemMessage(
+            content="You are a legal assistant AI. Provide accurate, concise legal information."))
 
     # Get AI response with optimized context
     response = llm.invoke(context_messages)
@@ -135,3 +138,21 @@ async def process_chat(user_id: str, prompt: str) -> str:
 def is_ai_configured() -> bool:
     """Check if AI service is properly configured"""
     return bool(os.getenv("OPENAI_API_KEY"))
+
+
+def build_rag_system_prompt(documents: list) -> str:
+    """Format retrieved documents into RAG system prompt."""
+    context_parts = [
+        "You are a legal assistant AI with access to legal documents. Use the following relevant legal text to answer the user's question:"]
+
+    for i, doc in enumerate(documents, 1):
+        source = doc.metadata.get('source', 'Unknown')
+        legal_unit = doc.metadata.get('legal_unit', 'N/A')
+        unit_num = doc.metadata.get('unit_number', '')
+        content = doc.page_content.strip()
+
+        context_parts.append(f"\n--- Document {i} [{legal_unit} {unit_num}] (Source: {source}) ---")
+        context_parts.append(content)
+
+    context_parts.append("\nIf the provided legal text doesn't contain the answer, say so clearly.")
+    return "\n".join(context_parts)
