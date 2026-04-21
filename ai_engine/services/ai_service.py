@@ -69,7 +69,6 @@ async def build_context_messages(user_id: str) -> list:
 
             # Save to database for future reuse
             update_summary(user_id, new_summary, str(last_msg_id))
-            stored_summary = new_summary
 
         # Build final context: return recent messages only (no system message here)
         recent_messages = [m for m in to_keep if not isinstance(m, SystemMessage)]
@@ -118,12 +117,12 @@ async def process_chat(user_id: str, prompt: str) -> str:
     elif stored_summary:
         # Include conversation summary if available
         context_messages.insert(0, SystemMessage(
-            content=f"You are a legal assistant AI. Previous conversation context: {stored_summary}"
+            content=f"You are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Previous conversation context: {stored_summary}"
         ))
     else:
         # Generic system message for new conversations
         context_messages.insert(0, SystemMessage(
-            content="You are a legal assistant AI. Provide accurate, concise legal information."))
+            content="You are a legal assistant AI. Provide accurate, concise legal information. Respond in the same language as the user's message, unless the user explicitly requests a specific language."))
 
     # Get AI response with optimized context
     response = llm.invoke(context_messages)
@@ -143,7 +142,7 @@ def is_ai_configured() -> bool:
 def build_rag_system_prompt(documents: list) -> str:
     """Format retrieved documents into RAG system prompt."""
     context_parts = [
-        "You are a legal assistant AI with access to legal documents. Use the following relevant legal text to answer the user's question:"]
+        "You are a legal assistant AI with access to legal documents. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Use the following relevant legal text to answer the user's question:"]
 
     for i, doc in enumerate(documents, 1):
         source = doc.metadata.get('source', 'Unknown')

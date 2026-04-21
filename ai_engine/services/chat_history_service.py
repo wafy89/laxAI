@@ -2,13 +2,14 @@ import os
 import uuid
 from datetime import datetime
 
-from sqlalchemy import create_engine
 from langchain_community.chat_message_histories import SQLChatMessageHistory
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
+from sqlalchemy import create_engine
+
 from backend.schemas.chat import ChatMessage
 
 DATABASE_URL = os.getenv("AI_DATABASE_URL", "sqlite:///./ai.db")
-
+print(DATABASE_URL)
 # Create engine with proper SQLite settings for concurrent access
 _engine = create_engine(
     DATABASE_URL,

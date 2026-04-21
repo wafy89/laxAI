@@ -3,7 +3,7 @@ import tiktoken
 from langchain_core.messages import BaseMessage
 
 # Model-specific token limits
-MAX_TOKENS = 200  # Low threshold to force summarization quickly for testing
+MAX_TOKENS = 2000
 
 # Initialize tokenizer for gpt-4o-mini (uses cl100k_base encoding)
 ENCODING = tiktoken.get_encoding("cl100k_base")
