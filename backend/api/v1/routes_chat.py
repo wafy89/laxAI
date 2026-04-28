@@ -29,8 +29,8 @@ async def chat_with_ai(
 
     try:
         user_id = str(current_user.id)
-        response_text = await process_chat(user_id, request.prompt.strip())
-        return AIResponse(response=response_text)
+        response_payload = await process_chat(user_id, request.prompt.strip())
+        return AIResponse(**response_payload)
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI processing error: {str(e)}")

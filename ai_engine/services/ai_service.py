@@ -1,5 +1,6 @@
 """AI Chat service with intelligent context management via summarization."""
 import os
+from typing import Any
 
 from langchain_core.messages import SystemMessage
 from langchain_openai import ChatOpenAI
@@ -25,6 +26,7 @@ llm = ChatOpenAI(
 
 # Constants
 MAX_RECENT_MESSAGES = 4  # Keep last N messages verbatim
+MAX_CITATION_CHARS = 1700
 
 
 async def build_context_messages(user_id: str) -> list:
@@ -78,7 +80,7 @@ async def build_context_messages(user_id: str) -> list:
         return [m for m in all_messages if not isinstance(m, SystemMessage)]
 
 
-async def process_chat(user_id: str, prompt: str) -> str:
+async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
     """
     Process chat with smart context management:
     1. Full history saved to SQL (for display)
@@ -95,13 +97,12 @@ async def process_chat(user_id: str, prompt: str) -> str:
     message_history.add_user_message(prompt.strip())
 
     # Retrieve relevant documents from vector store (RAG)
-    retrieved_context = []
+    retrieved_docs: list[Any] = []
     try:
-        from ai_engine.db.vector_store import get_documents_store
-        vector_store = get_documents_store()
-        retrieved_context = vector_store.similarity_search(prompt.strip(), k=3)
+        retrieved_docs = retrieve_context_docs(prompt.strip(), k=3)
     except Exception as rag_error:
         print(f"RAG retrieval error (non-blocking): {rag_error}")
+    citations = build_citations(retrieved_docs)
 
     # Build optimized context (chat history only, no system message)
     context_messages = await build_context_messages(user_id)
@@ -110,9 +111,9 @@ async def process_chat(user_id: str, prompt: str) -> str:
     stored_summary = get_stored_summary(user_id)
 
     # Add ONE system message based on context
-    if retrieved_context:
+    if retrieved_docs:
         # RAG context takes priority for legal questions
-        rag_prompt = build_rag_system_prompt(retrieved_context)
+        rag_prompt = build_rag_system_prompt(retrieved_docs)
         context_messages.insert(0, SystemMessage(content=rag_prompt))
     elif stored_summary:
         # Include conversation summary if available
@@ -131,7 +132,10 @@ async def process_chat(user_id: str, prompt: str) -> str:
     # Save AI response to history (permanent storage)
     message_history.add_ai_message(response_text)
 
-    return response_text
+    return {
+        "answer": response_text,
+        "citations": citations
+    }
 
 
 def is_ai_configured() -> bool:
@@ -155,3 +159,28 @@ def build_rag_system_prompt(documents: list) -> str:
 
     context_parts.append("\nIf the provided legal text doesn't contain the answer, say so clearly.")
     return "\n".join(context_parts)
+
+
+def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:
+    """Retrieve context chunks from vector store."""
+    from ai_engine.db.vector_store import get_documents_store
+
+    vector_store = get_documents_store()
+    docs = vector_store.similarity_search(prompt, k=k)
+    return [doc for doc in docs if not doc.metadata.get("_init")]
+
+
+def build_citations(retrieved_docs: list[Any]) -> list[dict[str, Any]]:
+    """Build API-safe citation objects from retrieved documents."""
+    citations: list[dict[str, Any]] = []
+    for doc in retrieved_docs:
+        chunk_text = doc.page_content.strip()
+        if len(chunk_text) > MAX_CITATION_CHARS:
+            chunk_text = f"{chunk_text[:MAX_CITATION_CHARS].rstrip()}..."
+
+        citations.append({
+            "source_file": str(doc.metadata.get("source", "Unknown")),
+            "legal_unit": doc.metadata.get("legal_unit"),
+            "chunk_text": chunk_text
+        })
+    return citations

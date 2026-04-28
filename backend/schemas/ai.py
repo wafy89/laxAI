@@ -1,9 +1,18 @@
-from pydantic import BaseModel
+from typing import Optional
+
+from pydantic import BaseModel, Field
 
 
 class AIRequest(BaseModel):
     prompt: str
 
 
+class Citation(BaseModel):
+    source_file: str
+    legal_unit: Optional[str] = None
+    chunk_text: str
+
+
 class AIResponse(BaseModel):
-    response: str
+    answer: str
+    citations: list[Citation] = Field(default_factory=list)
