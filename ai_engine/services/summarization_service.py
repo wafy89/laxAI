@@ -27,13 +27,34 @@ async def generate_summary(messages: list[BaseMessage]) -> str:
         conversation_text += f"{role}: {msg.content}\n\n"
 
     # Create summarization prompt
-    summary_prompt = f"""Summarize the following conversation concisely. 
-    Keep key facts, decisions, and context that would be needed to continue the conversation.
-    Be brief but informative:
-    
-    {conversation_text}
-    
-    Summary:"""
+    summary_prompt = f"""Summarize the following conversation concisely.
+Keep only facts needed to continue legal assistance.
+
+Output format:
+1) Case Context: short bullets of legal issue and timeline.
+2) User Legal Profile (known facts only):
+   - Jurisdiction/country/state
+   - Immigration/residency status
+   - Residence duration / key dates
+   - Permit/visa type
+   - Language certification level (e.g., A1..C2) if provided
+   - Integration courses/tests if provided
+   - Employment/income status if relevant
+   - Key documents user has/does not have
+3) Open Gaps: missing facts still needed for accurate legal advice.
+4) Decisions/Advice Given: key recommendations already provided.
+
+Rules:
+- Preserve factual details exactly when available.
+- Do not invent facts.
+- If a fact is not provided, mark it as Unknown.
+- If newer user data conflicts with older data, keep the newest value.
+- Keep the summary compact and scannable.
+
+Conversation:
+{conversation_text}
+
+Summary:"""
 
     # Get summary from LLM (one-time cost)
     response = summary_llm.invoke([HumanMessage(content=summary_prompt)])
