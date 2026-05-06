@@ -358,10 +358,6 @@ async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
 
     # Get stored summary for conversation context
     stored_summary = get_stored_summary(user_id)
-    if stored_summary.strip():
-        print(f"[Legal Summary][user_id={user_id}] {stored_summary}")
-    else:
-        print(f"[Legal Summary][user_id={user_id}] <empty>")
 
     # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
     precheck = precheck_needed_info_intake(
