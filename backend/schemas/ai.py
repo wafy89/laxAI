@@ -16,3 +16,5 @@ class Citation(BaseModel):
 class AIResponse(BaseModel):
     answer: str
     citations: list[Citation] = Field(default_factory=list)
+    needs_more_info: bool = False
+    needed_info: list[str] = Field(default_factory=list)
