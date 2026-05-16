@@ -339,8 +339,9 @@ async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
     history_before_user_message = message_history.messages
     followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
-    # Initialize summary record if needed
-    get_or_create_summary(user_id)
+    # Initialize summary record if needed and reuse returned summary text
+    summary_model = get_or_create_summary(user_id)
+    stored_summary = summary_model.summary or ""
 
     # Add user message to history (permanent storage)
     message_history.add_user_message(prompt.strip())
@@ -355,9 +356,6 @@ async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
 
     # Build optimized context (chat history only, no system message)
     context_messages = await build_context_messages(user_id)
-
-    # Get stored summary for conversation context
-    stored_summary = get_stored_summary(user_id)
 
     # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
     precheck = precheck_needed_info_intake(
