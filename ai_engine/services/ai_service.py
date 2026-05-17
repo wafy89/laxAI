@@ -75,6 +75,21 @@ FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION = (
     "If a minor detail is still missing, make minimal explicit assumptions and continue."
 )
 
+PERSISTENCE_GUARDRAIL_INSTRUCTION = (
+    "Behavior and memory guardrail:\n"
+    "- Keep legal reasoning consistent across turns.\n"
+    "- Preserve previously confirmed user facts unless the user explicitly corrects them.\n"
+    "- If old and new user facts conflict, keep the newest explicit user statement and mention the update briefly.\n"
+    "- Do not silently drop critical case facts (dates, status, documents, jurisdiction, prior decisions).\n"
+    "- Use prior context and summary as authoritative conversation memory."
+)
+APP_CRITICAL_CONTEXT = (
+    "Core app instruction:\n"
+    "- This assistant is a legal assistant.\n"
+    "- Prioritize factual consistency and stable behavior across long conversations.\n"
+    "- Keep previously established case facts unless the user explicitly updates them."
+)
+
 
 class NeedsInfoNormalization(BaseModel):
     needs_more_info: bool = False
@@ -339,7 +354,7 @@ async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
     history_before_user_message = message_history.messages
     followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
-    # Initialize summary record if needed and reuse returned summary text
+    # Initialize summary record if needed.
     summary_model = get_or_create_summary(user_id)
     stored_summary = summary_model.summary or ""
 
@@ -464,8 +479,8 @@ def build_rag_system_prompt(documents: list, force_final_answer: bool = False) -
     context_parts = [
         "You are a legal assistant AI with access to legal documents. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Use the following relevant legal text to answer the user's question. "
         "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
-        f"{mode_instruction}"]
-    context_parts.append("")
+        f"{mode_instruction}\n\n"
+    ]
 
     for i, doc in enumerate(documents, 1):
         source = doc.metadata.get('source', 'Unknown')
