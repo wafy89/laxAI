@@ -1,0 +1,84 @@
+"""File validation and text extraction for chat context."""
+from io import BytesIO
+
+from fastapi import HTTPException, UploadFile, status
+from pypdf import PdfReader
+
+ALLOWED_FILE_TYPES = {"application/pdf", "text/plain"}
+ALLOWED_EXTENSIONS = {".pdf", ".txt"}
+MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5MB
+MAX_EXTRACTED_TEXT_CHARS = 12000
+
+
+def _get_extension(filename: str) -> str:
+    if "." not in filename:
+        return ""
+    return f".{filename.rsplit('.', 1)[-1].lower()}"
+
+
+def _extract_pdf_text(file_bytes: bytes) -> str:
+    reader = PdfReader(BytesIO(file_bytes))
+    chunks: list[str] = []
+    for page in reader.pages:
+        chunks.append(page.extract_text() or "")
+    return "\n".join(chunks).strip()
+
+
+def _extract_txt_text(file_bytes: bytes) -> str:
+    try:
+        return file_bytes.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        try:
+            return file_bytes.decode("latin-1").strip()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Text file encoding is not supported. Use UTF-8 or Latin-1."
+            ) from exc
+
+
+async def extract_and_validate_chat_file(file: UploadFile) -> str:
+    """Validate optional uploaded file and return extracted text."""
+    if not file or not file.filename:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is missing."
+        )
+
+    extension = _get_extension(file.filename)
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only types: {', '.join(sorted(ALLOWED_FILE_TYPES))} of files are supported."
+        )
+
+    if file.content_type and file.content_type not in ALLOWED_FILE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported file content type. Allowed types: {', '.join(sorted(ALLOWED_FILE_TYPES))}"
+        )
+
+    file_bytes = await file.read()
+    await file.close()
+
+    if len(file_bytes) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="File too large. Maximum size is 5MB."
+        )
+
+    if extension == ".pdf":
+        text = _extract_pdf_text(file_bytes)
+    else:
+        text = _extract_txt_text(file_bytes)
+
+    if not text.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The uploaded file contains no extractable text."
+        )
+
+    if len(text) > MAX_EXTRACTED_TEXT_CHARS:
+        text = text[:MAX_EXTRACTED_TEXT_CHARS]
+
+    return text
