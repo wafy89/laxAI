@@ -4,7 +4,7 @@ import os
 import re
 from typing import Any
 
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
@@ -342,7 +342,7 @@ async def build_context_messages(user_id: str) -> list:
         return [m for m in all_messages if not isinstance(m, SystemMessage)]
 
 
-async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
+async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
     """
     Process chat with smart context management:
     1. Full history saved to SQL (for display)
@@ -389,6 +389,15 @@ async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
             "needed_info": needed_info
         }
 
+    # Add file context BEFORE chat history when present to prioritize current file
+    if file_context.strip():
+        context_messages.insert(0, HumanMessage(
+            content=(
+                "CURRENT FILE CONTENT (this is the primary context for this question - prioritize this over old conversation):\n"
+                f"{file_context.strip()}"
+            )
+        ))
+
     # Add ONE system message based on context
     if retrieved_docs:
         # RAG context takes priority for legal questions
@@ -404,8 +413,9 @@ async def process_chat(user_id: str, prompt: str) -> dict[str, Any]:
             if followup_to_needed_info
             else NEEDS_INFO_FORMAT_INSTRUCTION
         )
+        summary_context = f"Previous conversation context: {stored_summary} "
         context_messages.insert(0, SystemMessage(
-            content=f"You are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Previous conversation context: {stored_summary} "
+            content=f"You are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. {summary_context}"
                     "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
                     f"{mode_instruction}"
         ))

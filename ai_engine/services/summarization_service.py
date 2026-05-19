@@ -4,8 +4,8 @@ import os
 from langchain_core.messages import HumanMessage, BaseMessage
 from langchain_openai import ChatOpenAI
 
-from ai_engine.db.sqlite import SessionLocal
 from ai_engine.db.models import ConversationSummaryModel
+from ai_engine.db.sqlite import SessionLocal
 
 # LLM for summarization (can use cheaper model)
 summary_llm = ChatOpenAI(
@@ -43,6 +43,8 @@ Output format:
    - Key documents user has/does not have
 3) Open Gaps: missing facts still needed for accurate legal advice.
 4) Decisions/Advice Given: key recommendations already provided.
+5) File Context Pattern: if user asked about a file (e.g., "what is this file about?", "what should I do?"), record the 
+pattern and file type.
 
 Rules:
 - Preserve factual details exactly when available.
@@ -50,6 +52,7 @@ Rules:
 - If a fact is not provided, mark it as Unknown.
 - If newer user data conflicts with older data, keep the newest value.
 - Keep the summary compact and scannable.
+- IMPORTANT: If user asked about a file, explicitly note this pattern (e.g., "User asked about termination letter attached in a file", "User asked about Python code in a file")
 
 Conversation:
 {conversation_text}
