@@ -51,9 +51,6 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
         file_context=file_context
     )
 
-    if chat_trace:
-        chat_trace.__enter__()
-    
     try:
         message_history = get_message_history(user_id)
         history_before_user_message = message_history.messages
@@ -104,11 +101,11 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
         
         if chat_trace:
             chat_trace.update(output=result)
-            chat_trace.__exit__(None, None, None)
+            chat_trace.end()
         
         return result
         
     except Exception as e:
         if chat_trace:
-            chat_trace.__exit__(e.__class__, e, e.__traceback__)
+            chat_trace.end()
         raise

@@ -73,14 +73,14 @@ def create_chat_trace(
     file_context: str = ""
 ):
     """
-    Create a Langfuse trace for chat operations using context manager.
-    Returns a context manager for tracing the chat operation.
+    Create a Langfuse span for chat operations.
+    Returns a LangfuseSpan with .update() and .end() methods, or None.
     """
     client = get_langfuse_client()
     if client is None:
         return None
 
-    return client.start_as_current_observation(
+    return client.start_observation(
         as_type="span",
         name=f"chat_{mode}",
         input={
@@ -99,14 +99,14 @@ def create_chat_trace(
 
 def create_rag_trace(query: str, k: int = 3):
     """
-    Create a Langfuse trace for RAG retrieval operations.
-    Returns a context manager for tracing the RAG operation.
+    Create a Langfuse span for RAG retrieval operations.
+    Returns a LangfuseSpan with .update() and .end() methods, or None.
     """
     client = get_langfuse_client()
     if client is None:
         return None
 
-    return client.start_as_current_observation(
+    return client.start_observation(
         as_type="span",
         name="rag_retrieval",
         input={

@@ -363,9 +363,6 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         file_context=file_context
     )
 
-    if chat_trace:
-        chat_trace.__enter__()
-    
     try:
         # Get message history
         message_history = get_message_history(user_id)
@@ -382,19 +379,16 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         # Retrieve relevant documents from vector store (RAG)
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)
-        if rag_trace:
-            rag_trace.__enter__()
-        
         try:
             retrieved_docs = retrieve_context_docs(prompt.strip(), k=3)
         except Exception as rag_error:
             print(f"RAG retrieval error (non-blocking): {rag_error}")
             if rag_trace:
-                rag_trace.__exit__(rag_error.__class__, rag_error, rag_error.__traceback__)
+                rag_trace.end()
         else:
             if rag_trace:
                 rag_trace.update(output={"num_docs": len(retrieved_docs)})
-                rag_trace.__exit__(None, None, None)
+                rag_trace.end()
         
         citations = build_citations(retrieved_docs)
 
@@ -419,7 +413,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             }
             if chat_trace:
                 chat_trace.update(output=result)
-                chat_trace.__exit__(None, None, None)
+                chat_trace.end()
             return result
 
         # Add file context BEFORE chat history when present to prioritize current file
@@ -516,13 +510,13 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         
         if chat_trace:
             chat_trace.update(output=result)
-            chat_trace.__exit__(None, None, None)
+            chat_trace.end()
         
         return result
         
     except Exception as e:
         if chat_trace:
-            chat_trace.__exit__(e.__class__, e, e.__traceback__)
+            chat_trace.end()
         raise
 
 
