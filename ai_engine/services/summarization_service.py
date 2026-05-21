@@ -5,7 +5,7 @@ from langchain_core.messages import HumanMessage, BaseMessage
 from langchain_openai import ChatOpenAI
 
 from ai_engine.db.models import ConversationSummaryModel
-from ai_engine.db.sqlite import SessionLocal
+from ai_engine.db.sqlite import SessionLocal, retry_on_lock
 
 # LLM for summarization (can use cheaper model)
 summary_llm = ChatOpenAI(
@@ -64,6 +64,7 @@ Summary:"""
     return response.content.strip()
 
 
+@retry_on_lock()
 def get_or_create_summary(user_id: str) -> ConversationSummaryModel:
     """Get existing summary or create empty one for user."""
     db = SessionLocal()
@@ -87,6 +88,7 @@ def get_or_create_summary(user_id: str) -> ConversationSummaryModel:
         db.close()
 
 
+@retry_on_lock()
 def update_summary(user_id: str, new_summary: str, last_message_id: str):
     """Update stored summary for user."""
     db = SessionLocal()
@@ -103,6 +105,7 @@ def update_summary(user_id: str, new_summary: str, last_message_id: str):
         db.close()
 
 
+@retry_on_lock()
 def get_stored_summary(user_id: str) -> str:
     """Retrieve stored summary for user."""
     db = SessionLocal()
