@@ -9,6 +9,11 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from ai_engine.services.chat_history_service import get_message_history
+from ai_engine.services.langfuse_service import (
+    build_langfuse_runnable_config,
+    create_chat_trace,
+    create_rag_trace
+)
 from ai_engine.services.summarization_service import (
     generate_summary,
     get_or_create_summary,
@@ -349,129 +354,176 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
     2. Summarized context sent to LLM (for cost savings)
     3. RAG context retrieved and injected for legal questions
     """
-    # Get message history
-    message_history = get_message_history(user_id)
-    history_before_user_message = message_history.messages
-    followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
-
-    # Initialize summary record if needed.
-    summary_model = get_or_create_summary(user_id)
-    stored_summary = summary_model.summary or ""
-
-    # Add user message to history (permanent storage)
-    message_history.add_user_message(prompt.strip())
-
-    # Retrieve relevant documents from vector store (RAG)
-    retrieved_docs: list[Any] = []
-    try:
-        retrieved_docs = retrieve_context_docs(prompt.strip(), k=3)
-    except Exception as rag_error:
-        print(f"RAG retrieval error (non-blocking): {rag_error}")
-    citations = build_citations(retrieved_docs)
-
-    # Build optimized context (chat history only, no system message)
-    context_messages = await build_context_messages(user_id)
-
-    # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
-    precheck = precheck_needed_info_intake(
-        user_prompt=prompt.strip(),
-        stored_summary=stored_summary,
-        followup_to_needed_info=followup_to_needed_info
+    # Create Langfuse trace for the entire chat operation
+    chat_trace = create_chat_trace(
+        mode="legacy",
+        user_id=user_id,
+        endpoint="/api/v1/chat",
+        prompt=prompt,
+        file_context=file_context
     )
-    if precheck.needs_more_info and precheck.needed_info:
-        needed_info = refine_needed_info_questions(prompt, precheck.needed_info)
-        response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-        message_history.add_ai_message(response_for_history)
-        return {
-            "answer": build_needs_more_info_answer(),
-            "citations": [],
-            "needs_more_info": True,
-            "needed_info": needed_info
-        }
 
-    # Add file context BEFORE chat history when present to prioritize current file
-    if file_context.strip():
-        context_messages.insert(0, HumanMessage(
-            content=(
-                "CURRENT FILE CONTENT (this is the primary context for this question - prioritize this over old conversation):\n"
-                f"{file_context.strip()}"
-            )
-        ))
+    if chat_trace:
+        chat_trace.__enter__()
+    
+    try:
+        # Get message history
+        message_history = get_message_history(user_id)
+        history_before_user_message = message_history.messages
+        followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
-    # Add ONE system message based on context
-    if retrieved_docs:
-        # RAG context takes priority for legal questions
-        rag_prompt = build_rag_system_prompt(
-            retrieved_docs,
-            force_final_answer=followup_to_needed_info
+        # Initialize summary record if needed.
+        summary_model = get_or_create_summary(user_id)
+        stored_summary = summary_model.summary or ""
+
+        # Add user message to history (permanent storage)
+        message_history.add_user_message(prompt.strip())
+
+        # Retrieve relevant documents from vector store (RAG)
+        retrieved_docs: list[Any] = []
+        rag_trace = create_rag_trace(prompt.strip(), k=3)
+        if rag_trace:
+            rag_trace.__enter__()
+        
+        try:
+            retrieved_docs = retrieve_context_docs(prompt.strip(), k=3)
+        except Exception as rag_error:
+            print(f"RAG retrieval error (non-blocking): {rag_error}")
+            if rag_trace:
+                rag_trace.__exit__(rag_error.__class__, rag_error, rag_error.__traceback__)
+        else:
+            if rag_trace:
+                rag_trace.update(output={"num_docs": len(retrieved_docs)})
+                rag_trace.__exit__(None, None, None)
+        
+        citations = build_citations(retrieved_docs)
+
+        # Build optimized context (chat history only, no system message)
+        context_messages = await build_context_messages(user_id)
+
+        # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
+        precheck = precheck_needed_info_intake(
+            user_prompt=prompt.strip(),
+            stored_summary=stored_summary,
+            followup_to_needed_info=followup_to_needed_info
         )
-        context_messages.insert(0, SystemMessage(content=rag_prompt))
-    elif stored_summary:
-        # Include conversation summary if available
-        mode_instruction = (
-            FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
-            if followup_to_needed_info
-            else NEEDS_INFO_FORMAT_INSTRUCTION
-        )
-        summary_context = f"Previous conversation context: {stored_summary} "
-        context_messages.insert(0, SystemMessage(
-            content=f"You are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. {summary_context}"
-                    "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
-                    f"{mode_instruction}"
-        ))
-    else:
-        # Generic system message for new conversations
-        mode_instruction = (
-            FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
-            if followup_to_needed_info
-            else NEEDS_INFO_FORMAT_INSTRUCTION
-        )
-        context_messages.insert(0, SystemMessage(
-            content="You are a legal assistant AI. Provide accurate, concise legal information. Respond in the same language as the user's message, unless the user explicitly requests a specific language. "
-                    "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
-                    f"{mode_instruction}"))
-
-    # Get AI response with optimized context
-    response = llm.invoke(context_messages)
-    response_text = response.content
-
-    # Check if model needs more information
-    needs_more_info = False
-    needed_info: list[str] = []
-    final_answer = response_text
-    response_for_history = response_text
-
-    if response_text.strip().startswith("[NEEDS_INFO]") and not followup_to_needed_info:
-        needs_more_info = True
-        needed_info = extract_needed_info(response_text)
-        if not needed_info:
-            normalized = normalize_response_contract(prompt, response_text)
-            if normalized.needs_more_info:
-                needed_info = normalized.needed_info
-        needed_info = refine_needed_info_questions(prompt, needed_info)
-        final_answer = build_needs_more_info_answer()
-        if needed_info:
+        if precheck.needs_more_info and precheck.needed_info:
+            needed_info = refine_needed_info_questions(prompt, precheck.needed_info)
             response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-    elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
-        final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
-    elif not followup_to_needed_info:
-        normalized = normalize_response_contract(prompt, response_text)
-        if normalized.needs_more_info:
+            message_history.add_ai_message(response_for_history)
+            result = {
+                "answer": build_needs_more_info_answer(),
+                "citations": [],
+                "needs_more_info": True,
+                "needed_info": needed_info
+            }
+            if chat_trace:
+                chat_trace.update(output=result)
+                chat_trace.__exit__(None, None, None)
+            return result
+
+        # Add file context BEFORE chat history when present to prioritize current file
+        if file_context.strip():
+            context_messages.insert(0, HumanMessage(
+                content=(
+                    "CURRENT FILE CONTENT (this is the primary context for this question - prioritize this over old conversation):\n"
+                    f"{file_context.strip()}"
+                )
+            ))
+
+        # Add ONE system message based on context
+        if retrieved_docs:
+            # RAG context takes priority for legal questions
+            rag_prompt = build_rag_system_prompt(
+                retrieved_docs,
+                force_final_answer=followup_to_needed_info
+            )
+            context_messages.insert(0, SystemMessage(content=rag_prompt))
+        elif stored_summary:
+            # Include conversation summary if available
+            mode_instruction = (
+                FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
+                if followup_to_needed_info
+                else NEEDS_INFO_FORMAT_INSTRUCTION
+            )
+            summary_context = f"Previous conversation context: {stored_summary} "
+            context_messages.insert(0, SystemMessage(
+                content=f"You are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. {summary_context}"
+                        "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
+                        f"{mode_instruction}"
+            ))
+        else:
+            # Generic system message for new conversations
+            mode_instruction = (
+                FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
+                if followup_to_needed_info
+                else NEEDS_INFO_FORMAT_INSTRUCTION
+            )
+            context_messages.insert(0, SystemMessage(
+                content="You are a legal assistant AI. Provide accurate, concise legal information. Respond in the same language as the user's message, unless the user explicitly requests a specific language. "
+                        "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
+                        f"{mode_instruction}"))
+
+        # Get AI response with optimized context
+        trace_config = build_langfuse_runnable_config(
+            mode="legacy",
+            user_id=user_id,
+            endpoint="/api/v1/chat",
+        )
+        if trace_config:
+            response = llm.invoke(context_messages, config=trace_config)
+        else:
+            response = llm.invoke(context_messages)
+        response_text = response.content
+
+        # Check if model needs more information
+        needs_more_info = False
+        needed_info: list[str] = []
+        final_answer = response_text
+        response_for_history = response_text
+
+        if response_text.strip().startswith("[NEEDS_INFO]") and not followup_to_needed_info:
             needs_more_info = True
-            needed_info = normalized.needed_info
+            needed_info = extract_needed_info(response_text)
+            if not needed_info:
+                normalized = normalize_response_contract(prompt, response_text)
+                if normalized.needs_more_info:
+                    needed_info = normalized.needed_info
             needed_info = refine_needed_info_questions(prompt, needed_info)
             final_answer = build_needs_more_info_answer()
-            response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+            if needed_info:
+                response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+        elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
+            final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
+        elif not followup_to_needed_info:
+            normalized = normalize_response_contract(prompt, response_text)
+            if normalized.needs_more_info:
+                needs_more_info = True
+                needed_info = normalized.needed_info
+                needed_info = refine_needed_info_questions(prompt, needed_info)
+                final_answer = build_needs_more_info_answer()
+                response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
 
-    # Save AI response to history (permanent storage)
-    message_history.add_ai_message(response_for_history)
+        # Save AI response to history (permanent storage)
+        message_history.add_ai_message(response_for_history)
 
-    return {
-        "answer": final_answer,
-        "citations": citations,
-        "needs_more_info": needs_more_info,
-        "needed_info": needed_info
-    }
+        result = {
+            "answer": final_answer,
+            "citations": citations,
+            "needs_more_info": needs_more_info,
+            "needed_info": needed_info
+        }
+        
+        if chat_trace:
+            chat_trace.update(output=result)
+            chat_trace.__exit__(None, None, None)
+        
+        return result
+        
+    except Exception as e:
+        if chat_trace:
+            chat_trace.__exit__(e.__class__, e, e.__traceback__)
+        raise
 
 
 def is_ai_configured() -> bool:

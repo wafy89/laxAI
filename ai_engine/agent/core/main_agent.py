@@ -56,7 +56,8 @@ async def run_legal_assistant_agent(
         stored_summary: str,
         file_context: str = "",  # The extracted file content for current request
         followup_to_needed_info: bool = False,
-        needed_info_from_prev: Optional[List[str]] = None  # If coming from needs_info state
+        needed_info_from_prev: Optional[List[str]] = None,  # If coming from needs_info state
+        invoke_config: Optional[Dict[str, Any]] = None
 ) -> Tuple[str, List[Dict[str, Any]], bool, List[str]]:
     """
     Runs the legal assistant agent with the given inputs and returns its processed output.
@@ -95,7 +96,7 @@ async def run_legal_assistant_agent(
         # `file_context` is managed by `set_uploaded_file_content`, not passed directly to agent `invoke`.
     }
 
-    agent_output = await agent_executor.ainvoke(agent_input_dict)
+    agent_output = await agent_executor.ainvoke(agent_input_dict, config=invoke_config)
 
     answer = agent_output.get('output', '').strip()
     citations: List[Dict[str, Any]] = []

@@ -1,22 +1,11 @@
-import os
 import uuid
 from datetime import datetime
 
 from langchain_community.chat_message_histories import SQLChatMessageHistory
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
-from sqlalchemy import create_engine
 
+from ai_engine.db.sqlite import engine as _engine
 from backend.schemas.chat import ChatMessage
-
-DATABASE_URL = os.getenv("AI_DATABASE_URL", "sqlite:///./ai.db")
-print(DATABASE_URL)
-# Create engine with proper SQLite settings for concurrent access
-_engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False, "timeout": 30},
-    pool_pre_ping=True,
-    pool_recycle=3600
-)
 
 
 def get_message_history(user_id: str) -> SQLChatMessageHistory:
