@@ -11,7 +11,7 @@ from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_informa
 from ai_engine.agent.tools.file_tools import get_uploaded_file_content, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
-from ai_engine.services.ai_service import build_needs_more_info_answer, normalize_response_contract
+from ai_engine.services.ai_service import build_needs_more_info_answer, normalize_response_contract, strip_rag_used_token
 
 
 def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
@@ -58,10 +58,10 @@ async def run_legal_assistant_agent(
         followup_to_needed_info: bool = False,
         needed_info_from_prev: Optional[List[str]] = None,  # If coming from needs_info state
         invoke_config: Optional[Dict[str, Any]] = None
-) -> Tuple[str, List[Dict[str, Any]], bool, List[str]]:
+) -> Tuple[str, List[Dict[str, Any]], bool, List[str], bool]:
     """
     Runs the legal assistant agent with the given inputs and returns its processed output.
-    Returns: (answer, citations, needs_more_info, needed_info)
+    Returns: (answer, citations, needs_more_info, needed_info, rag_used)
     """
     if needed_info_from_prev is None:
         needed_info_from_prev = []
@@ -104,19 +104,19 @@ async def run_legal_assistant_agent(
     citations: List[Dict[str, Any]] = []
     needs_more_info_flag = False
     needed_info_list: List[str] = []
+    rag_used = False
 
-    # Parse agent's output for specific signals
-    used_rag_token = "[USED_RAG_CONTEXT]"
-
-    if used_rag_token in answer:
-        answer = answer.replace(used_rag_token, "").strip()
+    # Strip [USED_RAG_CONTEXT] token if present
+    answer, rag_used = strip_rag_used_token(answer)
 
     # If following up on previously requested info, never ask for more — just return the answer
     if not followup_to_needed_info:
-        # 1. Check if the agent called ask_for_clarifying_information via intermediate_steps
         intermediate_steps = agent_output.get('intermediate_steps', [])
+
+        # 1. Check if the agent called ask_for_clarifying_information via intermediate_steps
         for step_action, step_result in intermediate_steps:
-            if getattr(step_action, 'tool', None) == 'ask_for_clarifying_information':
+            tool_name = getattr(step_action, 'tool', None)
+            if tool_name == 'ask_for_clarifying_information':
                 try:
                     parsed = json.loads(str(step_result))
                     if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
@@ -126,14 +126,17 @@ async def run_legal_assistant_agent(
                         break
                 except (json.JSONDecodeError, TypeError):
                     continue
+            # Secondary rag_used signal: agent called search_german_legal_documents
+            if tool_name == 'search_german_legal_documents':
+                rag_used = True
 
         # 2. Fallback: check if answer starts with needs_info JSON
-        if not needs_more_info_flag and answer.startswith('{"needs_more_info":'):
+        if not needs_more_info_flag and answer.startswith('{'):
             try:
-                parsed_needs_info = json.loads(answer)
-                if parsed_needs_info.get("needs_more_info") is True:
+                parsed = json.loads(answer)
+                if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
                     needs_more_info_flag = True
-                    needed_info_list = parsed_needs_info.get("needed_info", [])
+                    needed_info_list = parsed.get("needed_info", [])
                     answer = build_needs_more_info_answer()
             except json.JSONDecodeError:
                 pass
@@ -149,4 +152,8 @@ async def run_legal_assistant_agent(
             except Exception:
                 pass
 
-    return answer, citations, needs_more_info_flag, needed_info_list
+    # Clear citations if RAG wasn't used or if asking for more info
+    if needs_more_info_flag or not rag_used:
+        citations = []
+
+    return answer, citations, needs_more_info_flag, needed_info_list, rag_used
