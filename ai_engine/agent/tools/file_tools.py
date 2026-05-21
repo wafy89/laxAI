@@ -1,47 +1,40 @@
 from langchain_core.tools import BaseTool, tool
 
-
-class FileContentTool:
-    """
-    A tool to manage access to the current conversation's uploaded file content.
-    """
-    def __init__(self, file_content: str = ""):
-        self._file_content = file_content
-
-    def get_uploaded_file_content(self) -> str:
-        """
-        Retrieves the content of the currently uploaded file for analysis.
-        Use this tool if the user's question explicitly refers to a recently uploaded file
-        and you need to examine its content to formulate an answer.
-        Returns the extracted text content of the file or "No file uploaded in this session." if no file is present.
-        """
-        if not self._file_content:
-            return "No file uploaded in this session."
-        return self._file_content
-
-    def update_file_content(self, new_content: str):
-        """
-        Updates the file content held by this tool instance for the current session.
-        """
-        self._file_content = new_content
+# Session-scoped file content store (keyed by user_id)
+_session_files: dict[str, str] = {}
 
 
-_file_content_tool_state = FileContentTool()
+def set_uploaded_file_content(user_id: str, content: str) -> None:
+    """Store file content for a specific user session."""
+    if content.strip():
+        _session_files[user_id] = content.strip()
+    elif user_id in _session_files:
+        del _session_files[user_id]
 
 
-def set_uploaded_file_content(new_content: str) -> None:
-    _file_content_tool_state.update_file_content(new_content)
+def get_uploaded_file_content(user_id: str = "") -> str:
+    """Retrieve file content for a specific user session."""
+    if user_id and user_id in _session_files:
+        return _session_files[user_id]
+    return "No file uploaded in this session."
+
+
+def has_uploaded_file(user_id: str) -> bool:
+    return user_id in _session_files
+
+
+def clear_uploaded_file(user_id: str) -> None:
+    _session_files.pop(user_id, None)
 
 
 @tool()
-def get_uploaded_file_content() -> str:
+def get_uploaded_file_content_tool(user_id: str = "") -> str:
     """
     Retrieves the content of the currently uploaded file for analysis.
-    Use this tool if the user's question explicitly refers to a recently uploaded file
-    and you need to examine its content to formulate an answer.
-    Returns the extracted text content of the file or "No file uploaded in this session." if no file is present.
+    Use this tool if the user's question refers to a recently uploaded file.
+    Returns the extracted text content or a message if no file is present.
     """
-    return _file_content_tool_state.get_uploaded_file_content()
+    return get_uploaded_file_content(user_id)
 
 
-get_uploaded_file_content: BaseTool
+get_uploaded_file_content_tool: BaseTool

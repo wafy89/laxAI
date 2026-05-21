@@ -8,7 +8,7 @@ from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 
 from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_information
-from ai_engine.agent.tools.file_tools import get_uploaded_file_content, set_uploaded_file_content
+from ai_engine.agent.tools.file_tools import get_uploaded_file_content_tool, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
 from ai_engine.services.ai_service import build_needs_more_info_answer, normalize_response_contract, strip_rag_used_token
@@ -22,7 +22,7 @@ def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
     # 1. Define tools.
     tools: List[BaseTool] = [
         search_german_legal_documents,
-        get_uploaded_file_content,
+        get_uploaded_file_content_tool,
         ask_for_clarifying_information,
     ]
 
@@ -51,12 +51,13 @@ def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
 
 async def run_legal_assistant_agent(
         agent_executor: AgentExecutor,
+        user_id: str,
         user_prompt: str,
-        chat_history: List[BaseMessage],  # Short-term history excluding SystemMessages and summary
+        chat_history: List[BaseMessage],
         stored_summary: str,
-        file_context: str = "",  # The extracted file content for current request
+        file_context: str = "",
         followup_to_needed_info: bool = False,
-        needed_info_from_prev: Optional[List[str]] = None,  # If coming from needs_info state
+        needed_info_from_prev: Optional[List[str]] = None,
         invoke_config: Optional[Dict[str, Any]] = None
 ) -> Tuple[str, List[Dict[str, Any]], bool, List[str], bool]:
     """
@@ -66,15 +67,25 @@ async def run_legal_assistant_agent(
     if needed_info_from_prev is None:
         needed_info_from_prev = []
 
-    set_uploaded_file_content(file_context)
+    # Store file content for this session (or clear if no file)
+    set_uploaded_file_content(user_id, file_context)
+
+    # Resolve effective file content: current upload > stored session file > empty
+    from ai_engine.agent.tools.file_tools import get_uploaded_file_content, has_uploaded_file
+    if file_context.strip():
+        effective_file = file_context.strip()
+    elif has_uploaded_file(user_id):
+        effective_file = get_uploaded_file_content(user_id)
+    else:
+        effective_file = ""
 
     full_agent_history_for_input: List[BaseMessage] = []
 
     if stored_summary:
         full_agent_history_for_input.append(SystemMessage(content=f"Previous conversation summary: {stored_summary}"))
 
-    # Add the current file context as a SystemMessage with strong priority instruction
-    if file_context.strip():
+    # Add the file context as a SystemMessage with strong priority instruction
+    if effective_file:
         full_agent_history_for_input.append(SystemMessage(
             content=(
                 "A FILE HAS BEEN UPLOADED. You MUST read and analyze its content FIRST before doing anything else.\n"
@@ -83,7 +94,7 @@ async def run_legal_assistant_agent(
                 "Do NOT ask for the user's immigration status, criminal record, or other unrelated details.\n"
                 "Explain what the file is about, summarize its key points, and recommend actions based on its content.\n"
                 "Only ask for clarification if the file content is genuinely unclear or incomplete.\n\n"
-                f"FILE CONTENT:\n{file_context.strip()}"
+                f"FILE CONTENT:\n{effective_file}"
             )
         ))
 

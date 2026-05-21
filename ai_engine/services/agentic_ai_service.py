@@ -12,9 +12,7 @@ from ai_engine.agent.core.main_agent import (
 )
 from ai_engine.services.ai_service import (
     build_context_messages,
-    build_recall_answer,
     extract_needed_info,
-    is_recall_query,
     last_ai_requested_needed_info,
 )
 from ai_engine.services.chat_history_service import get_message_history
@@ -64,15 +62,6 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
 
         message_history.add_user_message(prompt.strip())
 
-        # Handle recall queries directly from stored summary
-        if await is_recall_query(prompt) and stored_summary:
-            result = build_recall_answer(stored_summary)
-            message_history.add_ai_message(result["answer"])
-            if chat_trace:
-                chat_trace.update(output=result)
-                chat_trace.end()
-            return result
-
         context_messages = await build_context_messages(user_id)
         # The current user prompt is passed separately as `input`; remove duplicate tail message.
         if (
@@ -82,8 +71,9 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
         ):
             context_messages = context_messages[:-1]
 
-        answer, citations, needs_more_info, needed_info = await run_legal_assistant_agent(
+        answer, citations, needs_more_info, needed_info, rag_used = await run_legal_assistant_agent(
             agent_executor=_agent_executor,
+            user_id=user_id,
             user_prompt=prompt.strip(),
             chat_history=context_messages,
             stored_summary=stored_summary,
@@ -102,6 +92,10 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
         else:
             response_for_history = answer
         message_history.add_ai_message(response_for_history)
+
+        # Only return citations if the agent actually used RAG documents
+        if not rag_used:
+            citations = []
 
         result = {
             "answer": answer,

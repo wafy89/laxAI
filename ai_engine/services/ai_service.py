@@ -388,6 +388,18 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         # Add user message to history (permanent storage)
         message_history.add_user_message(prompt.strip())
 
+        # Store file content in session for follow-up questions
+        from ai_engine.agent.tools.file_tools import set_uploaded_file_content, get_uploaded_file_content, has_uploaded_file
+        set_uploaded_file_content(user_id, file_context)
+
+        # Resolve effective file content: current upload > stored session file > empty
+        if file_context.strip():
+            effective_file = file_context.strip()
+        elif has_uploaded_file(user_id):
+            effective_file = get_uploaded_file_content(user_id)
+        else:
+            effective_file = ""
+
         # Retrieve relevant documents from vector store (RAG)
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)
@@ -409,7 +421,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
 
         # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
         # Skip when a file is uploaded — the file provides context for the query.
-        if file_context.strip():
+        if effective_file:
             precheck = None
         else:
             precheck = precheck_needed_info_intake(
@@ -433,11 +445,11 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             return result
 
         # Add file context BEFORE chat history when present to prioritize current file
-        if file_context.strip():
+        if effective_file:
             context_messages.insert(0, HumanMessage(
                 content=(
                     "CURRENT FILE CONTENT (this is the primary context for this question - prioritize this over old conversation):\n"
-                    f"{file_context.strip()}"
+                    f"{effective_file}"
                 )
             ))
 
