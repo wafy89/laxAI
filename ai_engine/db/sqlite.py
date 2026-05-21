@@ -6,7 +6,7 @@ Can grow large and may have different retention policies than API database.
 import os
 import time
 import functools
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import OperationalError
@@ -15,9 +15,17 @@ SQLALCHEMY_DATABASE_URL = os.getenv("AI_DATABASE_URL", "sqlite:///./ai.db")
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False, "timeout": 30},
-    isolation_level=None
+    connect_args={"check_same_thread": False, "timeout": 60},
+    pool_pre_ping=True,
 )
+
+# Enable WAL mode for concurrent reads/writes (background tasks + main requests)
+@event.listens_for(engine, "connect")
+def set_sqlite_pragma(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.execute("PRAGMA busy_timeout=5000")
+    cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
