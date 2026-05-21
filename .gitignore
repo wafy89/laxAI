@@ -20,6 +20,8 @@ env/
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
 
 # Python cache
 __pycache__/

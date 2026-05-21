@@ -15,15 +15,21 @@ _extractor_llm = ChatOpenAI(
     api_key=os.getenv("OPENAI_API_KEY"),
 )
 
-_EXTRACTION_PROMPT = """You are a legal-info extractor. Given a user message and the assistant response from a single chat exchange, extract any new or updated legal facts about the user.
+_EXTRACTION_PROMPT = """You are a conversation summarizer. Given the existing summary and a new chat exchange, update the summary which has two sections:
 
-Then merge them into the existing summary below, following these rules:
+1) User Profile: All known facts about the user.
+2) Exchange Log: Brief entries of each exchange.
+
+Rules:
 - Keep all existing facts that are NOT contradicted by the new exchange.
-- If the new exchange provides a newer/different value for a known fact, REPLACE the old value with the new one.
+- If the new exchange provides a newer/different value for a known fact in User Profile, REPLACE the old value with the new one.
 - If the new exchange contains new facts not in the existing summary, ADD them.
 - Remove facts that are explicitly retracted.
+- Add an entry to the Exchange Log for this exchange:
+   - User asked: {user_prompt}
+   - Response: [very short summary of the assistant response]
 - Do NOT add speculative or inferred information — only extract explicitly stated facts.
-- Keep the output in the same structured summary format.
+- Keep the output in the same two-section format.
 
 Existing summary:
 {existing_summary}

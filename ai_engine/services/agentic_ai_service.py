@@ -60,14 +60,17 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
         summary_model = get_or_create_summary(user_id)
         stored_summary = summary_model.summary or ""
 
-        message_history.add_user_message(prompt.strip())
+        user_msg = prompt.strip()
+        if file_context:
+            user_msg = f"[Uploaded File Content]\n{file_context}\n\n[User Message]\n{prompt.strip()}"
+        message_history.add_user_message(user_msg)
 
         context_messages = await build_context_messages(user_id)
         # The current user prompt is passed separately as `input`; remove duplicate tail message.
         if (
                 context_messages
                 and isinstance(context_messages[-1], HumanMessage)
-                and str(context_messages[-1].content).strip() == prompt.strip()
+                and str(context_messages[-1].content).strip() == user_msg
         ):
             context_messages = context_messages[:-1]
 

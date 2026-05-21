@@ -27,24 +27,23 @@ async def generate_summary(messages: list[BaseMessage]) -> str:
         conversation_text += f"{role}: {msg.content}\n\n"
 
     # Create summarization prompt
-    summary_prompt = f"""Summarize the following conversation concisely.
-Keep only facts needed to continue legal assistance.
+    summary_prompt = f"""Summarize the conversation concisely in two sections.
 
 Output format:
-1) Case Context: short bullets of legal issue and timeline.
-2) User Legal Profile (known facts only):
+1) User Profile: All known facts about the user. Only include explicitly stated facts. Mark unknowns as "Unknown".
    - Jurisdiction/country/state
    - Immigration/residency status
    - Residence duration / key dates
    - Permit/visa type
-   - Language certification level (e.g., A1..C2) if provided
-   - Integration courses/tests if provided
-   - Employment/income status if relevant
+   - Language certification level (e.g., A1..C2)
+   - Integration courses/tests
+   - Employment/income status
    - Key documents user has/does not have
-3) Open Gaps: missing facts still needed for accurate legal advice.
-4) Decisions/Advice Given: key recommendations already provided.
-5) File Context Pattern: if user asked about a file (e.g., "what is this file about?", "what should I do?"), record the 
-pattern and file type.
+   - Any other personal details relevant to the case
+
+2) Exchange Log: Brief entries for each exchange in the conversation:
+   - User asked: [what the user asked / topic of the query]
+   - Response: [very short summary of what was answered]
 
 Rules:
 - Preserve factual details exactly when available.
@@ -52,7 +51,7 @@ Rules:
 - If a fact is not provided, mark it as Unknown.
 - If newer user data conflicts with older data, keep the newest value.
 - Keep the summary compact and scannable.
-- IMPORTANT: If user asked about a file, explicitly note this pattern (e.g., "User asked about termination letter attached in a file", "User asked about Python code in a file")
+- IMPORTANT: If user asked about a file, include that in the exchange entry (e.g., "User asked about termination letter in an uploaded file").
 
 Conversation:
 {conversation_text}

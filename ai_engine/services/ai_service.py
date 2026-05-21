@@ -4,7 +4,7 @@ import os
 import re
 from typing import Any
 
-from langchain_core.messages import AIMessage, SystemMessage, HumanMessage
+from langchain_core.messages import AIMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
@@ -385,8 +385,11 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         summary_model = get_or_create_summary(user_id)
         stored_summary = summary_model.summary or ""
 
-        # Add user message to history (permanent storage)
-        message_history.add_user_message(prompt.strip())
+        # Add user message to history (permanent storage) — include file content if present
+        user_msg = prompt.strip()
+        if file_context:
+            user_msg = f"[Uploaded File Content]\n{file_context}\n\n[User Message]\n{prompt.strip()}"
+        message_history.add_user_message(user_msg)
 
         # Store file content in session for follow-up questions
         from ai_engine.agent.tools.file_tools import set_uploaded_file_content, get_uploaded_file_content, has_uploaded_file
@@ -443,15 +446,6 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
                 chat_trace.update(output=result)
                 chat_trace.end()
             return result
-
-        # Add file context BEFORE chat history when present to prioritize current file
-        if effective_file:
-            context_messages.insert(0, HumanMessage(
-                content=(
-                    "CURRENT FILE CONTENT (this is the primary context for this question - prioritize this over old conversation):\n"
-                    f"{effective_file}"
-                )
-            ))
 
         # Add ONE system message based on context
         if retrieved_docs:
