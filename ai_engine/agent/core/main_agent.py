@@ -2,7 +2,7 @@ import json
 from typing import Any, List, Tuple, Dict, Optional
 
 from langchain_classic.agents import AgentExecutor, create_tool_calling_agent
-from langchain_core.messages import BaseMessage, SystemMessage, HumanMessage
+from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
@@ -73,10 +73,18 @@ async def run_legal_assistant_agent(
     if stored_summary:
         full_agent_history_for_input.append(SystemMessage(content=f"Previous conversation summary: {stored_summary}"))
 
-    # Add the current file context as a HumanMessage at the beginning of history
+    # Add the current file context as a SystemMessage with strong priority instruction
     if file_context.strip():
-        full_agent_history_for_input.append(HumanMessage(
-            content=f"CURRENT UPLOADED FILE CONTENT: {file_context.strip()}"
+        full_agent_history_for_input.append(SystemMessage(
+            content=(
+                "A FILE HAS BEEN UPLOADED. You MUST read and analyze its content FIRST before doing anything else.\n"
+                "The user's question is about this file. Answer directly from the file content.\n"
+                "Do NOT ask clarifying questions about information already in the file.\n"
+                "Do NOT ask for the user's immigration status, criminal record, or other unrelated details.\n"
+                "Explain what the file is about, summarize its key points, and recommend actions based on its content.\n"
+                "Only ask for clarification if the file content is genuinely unclear or incomplete.\n\n"
+                f"FILE CONTENT:\n{file_context.strip()}"
+            )
         ))
 
     if followup_to_needed_info and needed_info_from_prev:
