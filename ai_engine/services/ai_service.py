@@ -117,10 +117,6 @@ class NeededInfoRefinement(BaseModel):
     needed_info: list[str] = Field(default_factory=list)
 
 
-class RecallQueryDetection(BaseModel):
-    is_recall: bool = False
-
-
 def extract_needed_info(response_text: str) -> list[str]:
     """Extract needed-info items from a [NEEDS_INFO] model response."""
     body = response_text.replace("[NEEDS_INFO]", "", 1).strip()
@@ -392,11 +388,6 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         # Add user message to history (permanent storage)
         message_history.add_user_message(prompt.strip())
 
-        # Handle recall queries directly from stored summary
-        if await is_recall_query(prompt) and stored_summary:
-            result = build_recall_answer(stored_summary)
-            return result
-
         # Retrieve relevant documents from vector store (RAG)
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)
@@ -417,12 +408,16 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         context_messages = await build_context_messages(user_id)
 
         # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
-        precheck = precheck_needed_info_intake(
-            user_prompt=prompt.strip(),
-            stored_summary=stored_summary,
-            followup_to_needed_info=followup_to_needed_info
-        )
-        if precheck.needs_more_info and precheck.needed_info:
+        # Skip when a file is uploaded — the file provides context for the query.
+        if file_context.strip():
+            precheck = None
+        else:
+            precheck = precheck_needed_info_intake(
+                user_prompt=prompt.strip(),
+                stored_summary=stored_summary,
+                followup_to_needed_info=followup_to_needed_info
+            )
+        if precheck and precheck.needs_more_info and precheck.needed_info:
             needed_info = refine_needed_info_questions(prompt, precheck.needed_info)
             response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
             message_history.add_ai_message(response_for_history)
@@ -519,6 +514,17 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
                 final_answer = build_needs_more_info_answer()
                 response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
 
+        # Only return citations if the LLM actually used RAG documents
+        if needs_more_info:
+            citations = []
+        else:
+            clean_answer, rag_used = strip_rag_used_token(response_text)
+            if rag_used:
+                response_for_history = clean_answer
+                final_answer = strip_rag_used_token(final_answer)[0]
+            else:
+                citations = []
+
         # Save AI response to history (permanent storage)
         message_history.add_ai_message(response_for_history)
 
@@ -568,7 +574,10 @@ def build_rag_system_prompt(documents: list, force_final_answer: bool = False) -
         context_parts.append(f"\n--- Document {i} [{legal_unit} {unit_num}] (Source: {source}) ---")
         context_parts.append(content)
 
-    context_parts.append("\nIf the provided legal text doesn't contain the answer, say so clearly.")
+    context_parts.append(
+        "\nIf the provided legal text doesn't contain the answer, say so clearly.\n"
+        "If you used information from the legal documents above in your answer, you MUST end your response with the token [USED_RAG_CONTEXT]."
+    )
     return "\n".join(context_parts)
 
 
@@ -597,48 +606,9 @@ def build_citations(retrieved_docs: list[Any]) -> list[dict[str, Any]]:
     return citations
 
 
-async def is_recall_query(prompt: str) -> bool:
-    try:
-        parser = normalizer_llm.with_structured_output(RecallQueryDetection)
-        result = parser.invoke([
-            SystemMessage(content=(
-                "Detect if the user is asking what information the AI system has stored about them. "
-                "This includes asking what the system knows, remembers, or has recorded about the user, "
-                "their case, or their situation — in any language.\n\n"
-                "Examples (is_recall=true):\n"
-                "- 'what do you know about me?'\n"
-                "- 'tell me what you remember about my case'\n"
-                "- 'was weißt du über mich?'\n"
-                "- 'qu'est-ce que tu sais de moi ?'\n"
-                "- 'ما الذي تعرفه عني؟'\n"
-                "- 'recap my situation'\n"
-                "- 'summarize what you know about me'\n"
-                "- 'what information do you have about us?'\n\n"
-                "Non-examples (is_recall=false):\n"
-                "- 'what can you do?'\n"
-                "- 'tell me about yourself'\n"
-                "- 'help me with my case'\n"
-                "- 'what is German citizenship law?'\n\n"
-                "Return JSON: {\"is_recall\": true/false}"
-            )),
-            HumanMessage(content=prompt.strip())
-        ])
-        return isinstance(result, RecallQueryDetection) and result.is_recall
-    except Exception:
-        return False
-
-
-def build_recall_answer(stored_summary: str) -> dict[str, Any]:
-    if not stored_summary or stored_summary.strip() == "":
-        return {
-            "answer": "I don't have any stored information about you yet.",
-            "citations": [],
-            "needs_more_info": False,
-            "needed_info": [],
-        }
-    return {
-        "answer": f"Here's what I know about you so far:\n\n{stored_summary}",
-        "citations": [],
-        "needs_more_info": False,
-        "needed_info": [],
-    }
+def strip_rag_used_token(text: str) -> tuple[str, bool]:
+    """Strip [USED_RAG_CONTEXT] from text and return (cleaned_text, rag_was_used)."""
+    token = "[USED_RAG_CONTEXT]"
+    if token in text:
+        return text.replace(token, "").strip(), True
+    return text, False
