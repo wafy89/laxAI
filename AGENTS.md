@@ -87,3 +87,56 @@
 - File uploads go to /uploads/ directory
 - FAISS vector store persists to /faiss_index/ directory
 - app.db file is unused legacy (can be ignored)
+
+## Feature Rules & Behavioral Guidelines
+
+### Langfuse Tracing (Langfuse 4.x)
+- Use `client.start_observation()` which returns a `LangfuseSpan` with `.update()` and `.end()` methods
+- Do NOT use `client.start_as_current_observation()` — it returns an `_AgnosticContextManager` without `.update()`
+- Replace `__enter__()` / `__exit__()` pattern with direct `.end()` calls
+- Files: `ai_engine/services/langfuse_service.py`, `ai_engine/services/ai_service.py`, `ai_engine/services/agentic_ai_service.py`
+
+### [NEEDS_INFO] Structured Response
+- When the LLM needs more information, it MUST output ONLY `[NEEDS_INFO]` followed by a JSON list of questions
+- NEVER give a partial answer AND ask questions inline — either answer fully or use `[NEEDS_INFO]`
+- The API response format: `{"answer": "The system needs more information to provide an accurate response.", "needs_more_info": true, "needed_info": [...]}`
+- Three detection layers (legacy flow):
+  1. Pre-answer intake gate (`precheck_needed_info_intake`) — runs before LLM
+  2. `[NEEDS_INFO]` prefix parsing — catches LLM-compliant responses
+  3. `normalize_response_contract` fallback — detects inline questions and restructures them
+- Agentic flow: agent should call `ask_for_clarifying_information` tool; post-processing checks `intermediate_steps`, JSON prefix, and normalizer fallback
+
+### Follow-up After [NEEDS_INFO] — No Clarification Loop
+- When the previous AI message was `[NEEDS_INFO]`, `followup_to_needed_info` is `True`
+- In follow-up mode:
+  - Intake gate returns `needs_more_info: false` immediately
+  - System prompt uses `FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION` — LLM must answer, not ask
+  - Agent gets instruction: "You MUST provide a complete final answer now. Do NOT use the 'ask_for_clarifying_information' tool. Do NOT ask any follow-up questions."
+  - Post-processing skips all `needs_more_info` detection — answer is returned as-is
+  - If LLM still outputs `[NEEDS_INFO]`, the prefix is stripped and the rest is treated as the answer
+
+### Background Legal Info Extraction
+- Every chat exchange triggers `update_summary_from_exchange` as a `BackgroundTasks` in the route handler
+- Extracts legal facts from the user prompt + AI response using an LLM
+- Merges into the existing `conversation_summaries` entry
+- Newer data overrides older data; non-conflicting facts are preserved
+- Runs after the HTTP response is returned — never blocks the user
+- File: `ai_engine/services/legal_info_extractor.py`
+
+### Current Question Priority
+- ALL system prompts (RAG, summary, generic, agent) start with:
+  `"Your primary focus is the user's most recent question at the end of the conversation. Use conversation history, summaries, and legal documents only as supporting context. Do not let historical context override or distract from answering the user's latest query."`
+- This prevents the LLM from responding to historical context instead of the current question
+
+### File Upload + Intake Gate
+- When a file is uploaded, the intake gate (`precheck_needed_info_intake`) is SKIPPED
+- Rationale: the uploaded file provides context for the query; asking for more info is premature
+- The LLM receives the file content + RAG results and can answer directly
+- Agentic flow: no separate intake gate; the agent has file content via `set_uploaded_file_content`
+
+### Citations — Only When RAG Is Actually Used
+- The RAG system prompt ends with: "If you used information from the legal documents above in your answer, you MUST end your response with the token `[USED_RAG_CONTEXT]`."
+- After the LLM responds:
+  - If `[USED_RAG_CONTEXT]` is present → keep citations, strip the token from the answer
+  - If absent → clear citations to `[]`
+- Agentic flow: `rag_used` flag is returned from `run_legal_assistant_agent`; citations cleared when `False`
