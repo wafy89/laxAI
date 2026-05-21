@@ -130,13 +130,13 @@ async def run_legal_assistant_agent(
             if tool_name == 'search_german_legal_documents':
                 rag_used = True
 
-        # 2. Fallback: check if answer starts with needs_info JSON
+        # 2. Fallback: check if answer is a needs_info JSON object
         if not needs_more_info_flag and answer.startswith('{'):
             try:
                 parsed = json.loads(answer)
                 if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
                     needs_more_info_flag = True
-                    needed_info_list = parsed.get("needed_info", [])
+                    needed_info_list = parsed.get("needed_info", parsed.get("questions", []))
                     answer = build_needs_more_info_answer()
             except json.JSONDecodeError:
                 pass
