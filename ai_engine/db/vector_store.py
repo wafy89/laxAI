@@ -2,7 +2,7 @@
 import os
 
 from langchain_community.vectorstores import FAISS
-from langchain_openai import OpenAIEmbeddings
+from langchain_ollama import OllamaEmbeddings
 
 # FAISS persistence directory
 FAISS_INDEX_DIR = os.path.abspath("faiss_index")
@@ -10,8 +10,8 @@ os.makedirs(FAISS_INDEX_DIR, exist_ok=True)
 
 
 def get_embeddings_model():
-    """Get OpenAI embeddings model (supports German well)."""
-    return OpenAIEmbeddings(model="text-embedding-3-small")
+    """Get Ollama embeddings model (local)."""
+    return OllamaEmbeddings(model="nomic-embed-text")
 
 
 def get_vector_store(index_name: str = "default") -> FAISS:

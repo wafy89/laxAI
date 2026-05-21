@@ -11,7 +11,7 @@ from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_informa
 from ai_engine.agent.tools.file_tools import get_uploaded_file_content, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
-from ai_engine.services.ai_service import build_needs_more_info_answer  # Import the utility function
+from ai_engine.services.ai_service import build_needs_more_info_answer, normalize_response_contract
 
 
 def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
@@ -83,8 +83,10 @@ async def run_legal_assistant_agent(
         followup_instruction = (
             f"The user is following up on a request for more information. "
             f"Previously requested details: {', '.join(needed_info_from_prev)}. "
-            "Prioritize gathering these specific details if still relevant, or provide a final answer if sufficient."
-            # This could be part of the initial prompt template for the agent
+            "You MUST provide a complete final answer now. "
+            "Do NOT use the 'ask_for_clarifying_information' tool. "
+            "Do NOT ask any follow-up questions. "
+            "If any detail is still missing, make reasonable assumptions and answer based on available context."
         )
         full_agent_history_for_input.append(SystemMessage(content=followup_instruction))
 
@@ -105,30 +107,46 @@ async def run_legal_assistant_agent(
 
     # Parse agent's output for specific signals
     used_rag_token = "[USED_RAG_CONTEXT]"
-    needs_info_json_signal_prefix = '{"needs_more_info":'
 
     if used_rag_token in answer:
         answer = answer.replace(used_rag_token, "").strip()
-        # The agent's intermediate steps would contain the calls to search_german_legal_documents.
-        # To extract citations, we'd iterate through `agent_output['intermediate_steps']`.
-        # For this iteration, we'll assume `process_chat` manages `potential_citations`
-        # and this flag just signals to include them. (This is a simplification for now).
-        # A more robust solution would be for the agent to return structured citations.
-        pass  # Placeholder: `process_chat` will handle citations if this flag is present
 
-    if answer.startswith(needs_info_json_signal_prefix):
-        try:
-            parsed_needs_info = json.loads(answer)
-            if parsed_needs_info.get("needs_more_info") is True:
-                needs_more_info_flag = True
-                needed_info_list = parsed_needs_info.get("needed_info", [])
-                answer = build_needs_more_info_answer()  # Use standard user-facing message
-        except json.JSONDecodeError:
-            pass
+    # If following up on previously requested info, never ask for more — just return the answer
+    if not followup_to_needed_info:
+        # 1. Check if the agent called ask_for_clarifying_information via intermediate_steps
+        intermediate_steps = agent_output.get('intermediate_steps', [])
+        for step_action, step_result in intermediate_steps:
+            if getattr(step_action, 'tool', None) == 'ask_for_clarifying_information':
+                try:
+                    parsed = json.loads(str(step_result))
+                    if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
+                        needs_more_info_flag = True
+                        needed_info_list = parsed.get("needed_info", [])
+                        answer = build_needs_more_info_answer()
+                        break
+                except (json.JSONDecodeError, TypeError):
+                    continue
 
-    # If the agent used search_german_legal_documents, we'd extract its output here for citations
-    # This part requires inspecting `intermediate_steps`, which is more complex with the current agent setup.
-    # and needs a custom parsing logic if the agent doesn't return structured citations.
-    # For now, `process_chat` will manage. 
+        # 2. Fallback: check if answer starts with needs_info JSON
+        if not needs_more_info_flag and answer.startswith('{"needs_more_info":'):
+            try:
+                parsed_needs_info = json.loads(answer)
+                if parsed_needs_info.get("needs_more_info") is True:
+                    needs_more_info_flag = True
+                    needed_info_list = parsed_needs_info.get("needed_info", [])
+                    answer = build_needs_more_info_answer()
+            except json.JSONDecodeError:
+                pass
+
+        # 3. Fallback: detect inline questions in agent's natural language answer
+        if not needs_more_info_flag:
+            try:
+                normalized = normalize_response_contract(user_prompt, answer)
+                if normalized.needs_more_info and normalized.needed_info:
+                    needs_more_info_flag = True
+                    needed_info_list = normalized.needed_info
+                    answer = build_needs_more_info_answer()
+            except Exception:
+                pass
 
     return answer, citations, needs_more_info_flag, needed_info_list

@@ -8,6 +8,8 @@ from langchain_core.messages import AIMessage, SystemMessage, HumanMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
+
+
 from ai_engine.services.chat_history_service import get_message_history
 from ai_engine.services.langfuse_service import (
     build_langfuse_runnable_config,
@@ -43,13 +45,15 @@ normalizer_llm = ChatOpenAI(
 MAX_RECENT_MESSAGES = 4  # Keep last N messages verbatim
 MAX_CITATION_CHARS = 1700
 NEEDS_INFO_FORMAT_INSTRUCTION = """
-If details are missing, your output must be ONLY this format:
+If the user's situation lacks necessary information for a complete answer, you MUST use ONLY this format — do NOT answer the question, do NOT give partial advice:
+
 [NEEDS_INFO]
 ["<question 1>", "<question 2>", "..."]
 
 Rules:
+- NEVER provide any answer or advice when information is missing. Output ONLY [NEEDS_INFO] + the JSON list.
 - Return only [NEEDS_INFO] and one valid JSON list of all missing-info questions.
-- No introductions, no explanations, no final answer, no labels.
+- No introductions, no explanations, no final answer, no labels, no partial advice.
 - Each list item must be one direct question.
 - Keep each item short and specific.
 - Use the same language as the user for list items.
@@ -71,13 +75,16 @@ Assistant:
 ["في أي دولة أو ولاية تقع القضية؟", "ما الذي حدث بالضبط ومتى؟", "هل يوجد عقد إيجار مكتوب؟"]
 
 Bad vs Good (EN):
+Bad: "You can apply for citizenship but first tell me your language level." (wrong — gave advice AND asked)
+Good: [NEEDS_INFO] with only the questions (correct — no advice)
 Bad: "Do you meet the language requirements for citizenship?"
 Good: "What is your certified German language level (A1, A2, B1, B2, C1, or C2)?"
 """.strip()
 FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION = (
-    "The user is answering previously requested details. Provide the best possible final answer now. "
-    "Do not ask additional clarifying questions and do not use [NEEDS_INFO]. "
-    "If a minor detail is still missing, make minimal explicit assumptions and continue."
+    "The user is answering previously requested details. You MUST provide the best possible final answer now. "
+    "Do NOT ask any follow-up questions. Do NOT use [NEEDS_INFO]. "
+    "If any detail is still missing, make reasonable assumptions and answer based on what you have. "
+    "Never request additional information at this stage."
 )
 
 PERSISTENCE_GUARDRAIL_INSTRUCTION = (
@@ -87,6 +94,11 @@ PERSISTENCE_GUARDRAIL_INSTRUCTION = (
     "- If old and new user facts conflict, keep the newest explicit user statement and mention the update briefly.\n"
     "- Do not silently drop critical case facts (dates, status, documents, jurisdiction, prior decisions).\n"
     "- Use prior context and summary as authoritative conversation memory."
+)
+CURRENT_QUESTION_PRIORITY_INSTRUCTION = (
+    "Priority instruction: Your primary focus is the user's most recent question at the end of the conversation. "
+    "Use conversation history, summaries, and legal documents only as supporting context. "
+    "Do not let historical context override or distract from answering the user's latest query."
 )
 APP_CRITICAL_CONTEXT = (
     "Core app instruction:\n"
@@ -103,6 +115,10 @@ class NeedsInfoNormalization(BaseModel):
 
 class NeededInfoRefinement(BaseModel):
     needed_info: list[str] = Field(default_factory=list)
+
+
+class RecallQueryDetection(BaseModel):
+    is_recall: bool = False
 
 
 def extract_needed_info(response_text: str) -> list[str]:
@@ -179,13 +195,13 @@ def normalize_response_contract(user_prompt: str, assistant_response: str) -> Ne
         result = parser.invoke([
             SystemMessage(content=(
                 "You are a strict response normalizer.\n"
-                "Task: detect whether the assistant response is asking the user for more information "
-                "before giving a final answer.\n"
+                "Task: detect whether the assistant response is asking the user for more information.\n"
                 "Return JSON fields:\n"
                 "- needs_more_info: true/false\n"
                 "- needed_info: list of direct needed questions only\n\n"
                 "Rules:\n"
-                "- If assistant is requesting any additional user data before final advice, needs_more_info=true.\n"
+                "- If assistant is requesting any additional user data (even after giving partial advice), needs_more_info=true.\n"
+                "- If the assistant gave a partial answer AND asked follow-up questions, needs_more_info is still true — extract the questions.\n"
                 "- needed_info must contain only explicit questions present in the assistant response.\n"
                 "- No paraphrase, no intro text, no explanations.\n"
                 "- If not requesting more info, return needs_more_info=false and needed_info=[]."
@@ -376,6 +392,11 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         # Add user message to history (permanent storage)
         message_history.add_user_message(prompt.strip())
 
+        # Handle recall queries directly from stored summary
+        if await is_recall_query(prompt) and stored_summary:
+            result = build_recall_answer(stored_summary)
+            return result
+
         # Retrieve relevant documents from vector store (RAG)
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)
@@ -442,7 +463,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             )
             summary_context = f"Previous conversation context: {stored_summary} "
             context_messages.insert(0, SystemMessage(
-                content=f"You are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. {summary_context}"
+                content=f"{CURRENT_QUESTION_PRIORITY_INSTRUCTION}\nYou are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. {summary_context}"
                         "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
                         f"{mode_instruction}"
             ))
@@ -454,7 +475,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
                 else NEEDS_INFO_FORMAT_INSTRUCTION
             )
             context_messages.insert(0, SystemMessage(
-                content="You are a legal assistant AI. Provide accurate, concise legal information. Respond in the same language as the user's message, unless the user explicitly requests a specific language. "
+                content=f"{CURRENT_QUESTION_PRIORITY_INSTRUCTION}\nYou are a legal assistant AI. Provide accurate, concise legal information. Respond in the same language as the user's message, unless the user explicitly requests a specific language. "
                         "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
                         f"{mode_instruction}"))
 
@@ -533,7 +554,7 @@ def build_rag_system_prompt(documents: list, force_final_answer: bool = False) -
         else NEEDS_INFO_FORMAT_INSTRUCTION
     )
     context_parts = [
-        "You are a legal assistant AI with access to legal documents. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Use the following relevant legal text to answer the user's question. "
+        f"{CURRENT_QUESTION_PRIORITY_INSTRUCTION}\nYou are a legal assistant AI with access to legal documents. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Use the following relevant legal text to answer the user's question. "
         "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
         f"{mode_instruction}\n\n"
     ]
@@ -574,3 +595,50 @@ def build_citations(retrieved_docs: list[Any]) -> list[dict[str, Any]]:
             "chunk_text": chunk_text
         })
     return citations
+
+
+async def is_recall_query(prompt: str) -> bool:
+    try:
+        parser = normalizer_llm.with_structured_output(RecallQueryDetection)
+        result = parser.invoke([
+            SystemMessage(content=(
+                "Detect if the user is asking what information the AI system has stored about them. "
+                "This includes asking what the system knows, remembers, or has recorded about the user, "
+                "their case, or their situation — in any language.\n\n"
+                "Examples (is_recall=true):\n"
+                "- 'what do you know about me?'\n"
+                "- 'tell me what you remember about my case'\n"
+                "- 'was weißt du über mich?'\n"
+                "- 'qu'est-ce que tu sais de moi ?'\n"
+                "- 'ما الذي تعرفه عني؟'\n"
+                "- 'recap my situation'\n"
+                "- 'summarize what you know about me'\n"
+                "- 'what information do you have about us?'\n\n"
+                "Non-examples (is_recall=false):\n"
+                "- 'what can you do?'\n"
+                "- 'tell me about yourself'\n"
+                "- 'help me with my case'\n"
+                "- 'what is German citizenship law?'\n\n"
+                "Return JSON: {\"is_recall\": true/false}"
+            )),
+            HumanMessage(content=prompt.strip())
+        ])
+        return isinstance(result, RecallQueryDetection) and result.is_recall
+    except Exception:
+        return False
+
+
+def build_recall_answer(stored_summary: str) -> dict[str, Any]:
+    if not stored_summary or stored_summary.strip() == "":
+        return {
+            "answer": "I don't have any stored information about you yet.",
+            "citations": [],
+            "needs_more_info": False,
+            "needed_info": [],
+        }
+    return {
+        "answer": f"Here's what I know about you so far:\n\n{stored_summary}",
+        "citations": [],
+        "needs_more_info": False,
+        "needed_info": [],
+    }
