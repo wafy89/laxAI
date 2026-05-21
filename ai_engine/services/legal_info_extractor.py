@@ -1,0 +1,64 @@
+"""Background legal-info extractor. Runs per-exchange, updates user summary."""
+import os
+
+from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
+
+from ai_engine.services.summarization_service import (
+    get_or_create_summary,
+    update_summary,
+)
+
+_extractor_llm = ChatOpenAI(
+    model="gpt-4o-mini",
+    temperature=0,
+    api_key=os.getenv("OPENAI_API_KEY"),
+)
+
+_EXTRACTION_PROMPT = """You are a legal-info extractor. Given a user message and the assistant response from a single chat exchange, extract any new or updated legal facts about the user.
+
+Then merge them into the existing summary below, following these rules:
+- Keep all existing facts that are NOT contradicted by the new exchange.
+- If the new exchange provides a newer/different value for a known fact, REPLACE the old value with the new one.
+- If the new exchange contains new facts not in the existing summary, ADD them.
+- Remove facts that are explicitly retracted.
+- Do NOT add speculative or inferred information — only extract explicitly stated facts.
+- Keep the output in the same structured summary format.
+
+Existing summary:
+{existing_summary}
+
+New exchange:
+User: {user_prompt}
+Assistant: {ai_response}
+
+Output ONLY the updated summary (no introductions, no labels, no JSON wrapper):"""
+
+
+async def update_summary_from_exchange(
+    user_id: str,
+    user_prompt: str,
+    ai_response: str,
+) -> None:
+    """Extract legal info from one chat exchange and merge into the user summary.
+
+    Runs silently — never raises. Intended for BackgroundTasks / fire-and-forget.
+    """
+    try:
+        summary_model = get_or_create_summary(user_id)
+        existing = summary_model.summary or ""
+
+        result = _extractor_llm.invoke([
+            HumanMessage(
+                content=_EXTRACTION_PROMPT.format(
+                    existing_summary=existing,
+                    user_prompt=user_prompt,
+                    ai_response=ai_response,
+                )
+            )
+        ])
+        updated = result.content.strip()
+        if updated and updated != existing:
+            update_summary(user_id, updated, last_message_id="")
+    except Exception:
+        pass
