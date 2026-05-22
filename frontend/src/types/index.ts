@@ -1,0 +1,75 @@
+export interface User {
+  id: string;
+  email: string;
+  full_name: string | null;
+  is_active: boolean;
+  role: 'user' | 'admin';
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  message: string;
+  user_id: string;
+  role: 'user' | 'admin';
+  email: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  full_name?: string;
+}
+
+export interface Citation {
+  source_file: string;
+  legal_unit: string | null;
+  chunk_text: string;
+}
+
+export interface ChatResponse {
+  answer: string;
+  citations: Citation[];
+  needs_more_info: boolean;
+  needed_info: string[];
+}
+
+export interface ChatHistoryMessage {
+  id: string;
+  role: string;
+  content: string;
+  user_id: string;
+  created_at: string;
+}
+
+export interface ChatHistory {
+  messages: ChatHistoryMessage[];
+}
+
+export interface VectorStoreInfo {
+  total_chunks: number;
+  sources: Record<string, {
+    chunks: number;
+    legal_units: string[];
+    total_chars: number;
+  }>;
+}
+
+export interface UploadResponse {
+  message: string;
+  file_id: string;
+  filename: string;
+  original_filename: string;
+  size_bytes: number;
+  path: string;
+  uploaded_by: string;
+  uploaded_at: string;
+  embedding: {
+    embedded: boolean;
+    chunks: number;
+    error: string | null;
+  };
+}
