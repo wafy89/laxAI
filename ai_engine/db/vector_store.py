@@ -11,7 +11,10 @@ os.makedirs(FAISS_INDEX_DIR, exist_ok=True)
 
 def get_embeddings_model():
     """Get Ollama embeddings model (local)."""
-    return OllamaEmbeddings(model="nomic-embed-text")
+    return OllamaEmbeddings(
+        model="nomic-embed-text",
+        base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+    )
 
 
 def get_vector_store(index_name: str = "default") -> FAISS:

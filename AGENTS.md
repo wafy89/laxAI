@@ -22,7 +22,7 @@
 - Entry point: `main.py` creates FastAPI app
 
 ## Key Conventions
-- Env vars: OPENAI_API_KEY (required), SECRET_KEY (required)
+- Env vars: OPENAI_API_KEY (required), SECRET_KEY (required), OLLAMA_BASE_URL (optional, defaults to http://localhost:11434)
 - Database URLs:
   - API_DATABASE_URL (defaults to sqlite:///./api.db)
   - AI_DATABASE_URL (defaults to sqlite:///./ai.db)

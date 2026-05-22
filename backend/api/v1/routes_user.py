@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends, status, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.core.auth import get_password_hash, verify_password, create_access_token
+from backend.core.auth import get_password_hash, verify_password, create_access_token, get_current_active_user
 from backend.db.api.models import UserModel
 from backend.db.api.sqlite import get_db
 from backend.schemas.user import UserCreate, User
@@ -38,6 +38,11 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(db_user)
     return db_user
+
+
+@router.get("/me", response_model=User)
+def get_me(current_user: UserModel = Depends(get_current_active_user)):
+    return current_user
 
 
 @router.post("/login")
