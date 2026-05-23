@@ -12,6 +12,7 @@ type Message = {
   role: 'user' | 'assistant';
   content: string;
   citations?: ChatResponse['citations'];
+  fileContent?: string | null;
 };
 
 export function Chat() {
@@ -34,6 +35,7 @@ export function Chat() {
           id: m.id,
           role: m.role as 'user' | 'assistant',
           content: m.content,
+          fileContent: m.file_content,
         }));
         setMessages(mapped);
         setHistoryLoaded(true);
@@ -200,6 +202,7 @@ export function Chat() {
                       role={msg.role}
                       content={msg.content}
                       citations={msg.citations}
+                      fileContent={msg.fileContent}
                     />
                   )}
                 </div>

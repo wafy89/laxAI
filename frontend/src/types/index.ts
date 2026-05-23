@@ -43,6 +43,7 @@ export interface ChatHistoryMessage {
   content: string;
   user_id: string;
   created_at: string;
+  file_content: string | null;
 }
 
 export interface ChatHistory {
