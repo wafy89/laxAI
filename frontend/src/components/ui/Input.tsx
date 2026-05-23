@@ -22,7 +22,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           className={clsx(
             'w-full rounded-lg border bg-neutral-900 px-3 py-2.5 text-sm text-neutral-100 transition-colors',
             'placeholder:text-neutral-500',
-            'focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500',
+            'focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500',
             error
               ? 'border-red-500 focus:ring-red-500/40 focus:border-red-500'
               : 'border-neutral-700 hover:border-neutral-600',

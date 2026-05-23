@@ -24,7 +24,7 @@ export function ChatMessage({ role, content, citations, fileContent }: ChatMessa
     <>
       <div className={clsx('chat-message-enter flex gap-3', isUser ? 'justify-end' : 'justify-start')}>
         {!isUser && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-600/30 to-cyan-600/30 text-brand-400">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-600/30 to-accent-600/30 text-accent-400">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
               <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
@@ -37,7 +37,7 @@ export function ChatMessage({ role, content, citations, fileContent }: ChatMessa
           {hasFile && (
             <button
               onClick={() => setShowFileDialog(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-neutral-700/50 px-3 py-1.5 text-xs text-brand-400 hover:bg-neutral-700 transition-colors"
+              className="flex items-center gap-1.5 rounded-lg bg-neutral-700/50 px-3 py-1.5 text-xs text-accent-400 hover:bg-neutral-700 transition-colors"
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -50,7 +50,7 @@ export function ChatMessage({ role, content, citations, fileContent }: ChatMessa
             className={clsx(
               'rounded-2xl px-4 py-3 text-sm leading-relaxed',
               isUser
-                ? 'bg-brand-600 text-white rounded-br-md'
+                ? 'bg-gradient-to-r from-brand-600 to-accent-600 text-white rounded-br-md'
                 : 'bg-neutral-800 text-neutral-200 rounded-bl-md',
             )}
           >

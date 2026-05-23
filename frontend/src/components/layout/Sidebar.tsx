@@ -30,7 +30,7 @@ export function Sidebar() {
   return (
     <aside className="flex h-full w-16 flex-col items-center border-r border-neutral-800 bg-neutral-950 py-4 md:w-64 md:items-stretch md:px-4">
       <div className="mb-8 flex items-center justify-center gap-3 md:justify-start md:px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-cyan-500 shadow-lg shadow-brand-600/30">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-accent-500 shadow-lg shadow-brand-600/30">
           <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
             <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
@@ -38,7 +38,7 @@ export function Sidebar() {
           </svg>
         </div>
         <span className="hidden text-base font-semibold tracking-tight md:block">
-          <span className="bg-gradient-to-r from-brand-400 to-cyan-400 bg-clip-text text-transparent">LexAI</span>
+          <span className="bg-gradient-to-r from-brand-400 to-accent-400 bg-clip-text text-transparent">LexAI</span>
         </span>
       </div>
 
@@ -52,7 +52,7 @@ export function Sidebar() {
                 'flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150',
                 'md:justify-start',
                 isActive
-                  ? 'bg-brand-600/15 text-brand-400'
+                  ? 'bg-gradient-to-r from-brand-600/20 to-accent-600/20 text-accent-400'
                   : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200',
               )
             }

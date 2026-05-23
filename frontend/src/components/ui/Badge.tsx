@@ -12,7 +12,7 @@ const variants = {
   success: 'bg-emerald-900/50 text-emerald-300 border-emerald-700',
   warning: 'bg-amber-900/50 text-amber-300 border-amber-700',
   danger: 'bg-red-900/50 text-red-300 border-red-700',
-  brand: 'bg-brand-900/50 text-brand-300 border-brand-700',
+  brand: 'bg-gradient-to-r from-brand-900/50 to-accent-900/50 text-accent-300 border-accent-700',
 };
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
