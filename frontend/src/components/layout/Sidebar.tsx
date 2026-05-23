@@ -30,8 +30,8 @@ export function Sidebar() {
   return (
     <aside className="flex h-full w-16 flex-col items-center border-r border-neutral-800 bg-neutral-950 py-4 md:w-64 md:items-stretch md:px-4">
       <div className="mb-8 flex items-center justify-center gap-3 md:justify-start md:px-2">
-        <div className="flex h-9 w-9 animate-logo-pulse items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-accent-500 shadow-lg shadow-brand-600/30">
-          <svg className="h-5 w-5 text-white animate-logo-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+        <div className="flex h-9 w-9 animate-logo-stack items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-accent-500 shadow-lg shadow-brand-600/30">
+          <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
             <path d="M12 2L2 7l10 5 10-5-10-5z" className="animate-logo-path-1" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M2 17l10 5 10-5" className="animate-logo-path-2" strokeLinecap="round" strokeLinejoin="round" />
             <path d="M2 12l10 5 10-5" className="animate-logo-path-3" strokeLinecap="round" strokeLinejoin="round" />
