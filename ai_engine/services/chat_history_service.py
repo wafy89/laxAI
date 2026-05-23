@@ -17,6 +17,33 @@ def get_message_history(user_id: str) -> SQLChatMessageHistory:
     )
 
 
+_FILE_MARKER = "[Uploaded File Content]\n"
+_NEEDS_INFO_MARKER = "[NEEDS_INFO]"
+
+
+def _clean_for_display(content: str) -> str:
+    """Strip raw file content and [NEEDS_INFO] JSON from history display."""
+    if content.strip().startswith(_NEEDS_INFO_MARKER):
+        return "The system needs more information to provide an accurate response."
+    if content.startswith(_FILE_MARKER):
+        parts = content.split("\n\n[User Message]\n", 1)
+        if len(parts) == 2:
+            return f"[File attached] {parts[1]}"
+    return content
+
+
+def _extract_file_content(raw: str) -> str | None:
+    """Extract file content from a raw user message, or None if no file."""
+    if not raw.startswith(_FILE_MARKER):
+        return None
+    # Strip the marker prefix
+    rest = raw[len(_FILE_MARKER):]
+    parts = rest.split("\n\n[User Message]\n", 1)
+    if len(parts) == 2:
+        return parts[0]
+    return None
+
+
 def convert_to_schema_message(msg, user_id: str) -> ChatMessage:
     """Convert LangChain message to schema format"""
     role = "unknown"
@@ -31,9 +58,30 @@ def convert_to_schema_message(msg, user_id: str) -> ChatMessage:
         id=str(uuid.uuid4()),
         user_id=user_id,
         role=role,
-        content=msg.content,
+        content=_clean_for_display(msg.content),
+        file_content=_extract_file_content(msg.content),
         created_at=datetime.utcnow()
     )
+
+
+def add_user_message_deduplicated(
+    message_history: SQLChatMessageHistory, content: str
+) -> None:
+    """Add user message, skipping if identical to the last message."""
+    messages = message_history.messages
+    if messages and isinstance(messages[-1], HumanMessage) and messages[-1].content == content:
+        return
+    message_history.add_user_message(content)
+
+
+def add_ai_message_deduplicated(
+    message_history: SQLChatMessageHistory, content: str
+) -> None:
+    """Add AI message, skipping if identical to the last message."""
+    messages = message_history.messages
+    if messages and isinstance(messages[-1], AIMessage) and messages[-1].content == content:
+        return
+    message_history.add_ai_message(content)
 
 
 def get_user_chat_history(user_id: str) -> list[ChatMessage]:

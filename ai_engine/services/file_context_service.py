@@ -1,4 +1,5 @@
 """File validation and text extraction for chat context."""
+import re
 from io import BytesIO
 
 from fastapi import HTTPException, UploadFile, status
@@ -16,12 +17,34 @@ def _get_extension(filename: str) -> str:
     return f".{filename.rsplit('.', 1)[-1].lower()}"
 
 
+def _fix_pdf_spacing(text: str) -> str:
+    tokens = text.split()
+    if not tokens:
+        return text
+
+    single_char_count = sum(1 for t in tokens if len(t) == 1)
+    if single_char_count / len(tokens) < 0.5:
+        return text
+
+    lines = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parts = re.split(r"  +", line)
+        reconstructed = [p.replace(" ", "") for p in parts if p.replace(" ", "").strip()]
+        lines.append(" ".join(reconstructed))
+
+    return "\n".join(lines)
+
+
 def _extract_pdf_text(file_bytes: bytes) -> str:
     reader = PdfReader(BytesIO(file_bytes))
     chunks: list[str] = []
     for page in reader.pages:
         chunks.append(page.extract_text() or "")
-    return "\n".join(chunks).strip()
+    raw = "\n".join(chunks).strip()
+    return _fix_pdf_spacing(raw)
 
 
 def _extract_txt_text(file_bytes: bytes) -> str:

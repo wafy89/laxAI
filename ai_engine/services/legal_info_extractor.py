@@ -13,6 +13,7 @@ _extractor_llm = ChatOpenAI(
     model="gpt-4o-mini",
     temperature=0,
     api_key=os.getenv("OPENAI_API_KEY"),
+    timeout=30,
 )
 
 _EXTRACTION_PROMPT = """You are a conversation summarizer. Given the existing summary and a new chat exchange, update the summary which has two sections:
@@ -54,7 +55,7 @@ async def update_summary_from_exchange(
         summary_model = get_or_create_summary(user_id)
         existing = summary_model.summary or ""
 
-        result = _extractor_llm.invoke([
+        result = await _extractor_llm.ainvoke([
             HumanMessage(
                 content=_EXTRACTION_PROMPT.format(
                     existing_summary=existing,
