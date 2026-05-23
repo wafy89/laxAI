@@ -22,14 +22,14 @@ export function NeedsInfoDialog({ open, questions, onSubmit, onClose }: NeedsInf
   const allFilled = answers.every((a) => a.trim().length > 0);
 
   return (
-    <Modal open={open} title="Additional information needed" onClose={onClose}>
+    <Modal open={open} title="Additional information needed" onClose={onClose} className="border-amber-700/50">
       <div className="space-y-4">
-        <p className="text-sm text-neutral-400">
+        <p className="text-center text-sm text-amber-300">
           Please provide the following details so I can give you an accurate response.
         </p>
         {questions.map((q, i) => (
           <div key={i} className="space-y-1.5">
-            <label className="block text-sm font-medium text-neutral-300">{q}</label>
+            <label className="block text-sm font-medium text-amber-200">{q}</label>
             <textarea
               value={answers[i]}
               onChange={(e) => {
@@ -39,7 +39,7 @@ export function NeedsInfoDialog({ open, questions, onSubmit, onClose }: NeedsInf
               }}
               placeholder="Type your answer..."
               rows={2}
-              className="w-full resize-none rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-accent-500/40 focus:border-accent-500 transition-colors"
+              className="w-full resize-none rounded-lg border border-amber-800/50 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 transition-colors"
             />
           </div>
         ))}
@@ -47,7 +47,7 @@ export function NeedsInfoDialog({ open, questions, onSubmit, onClose }: NeedsInf
           <Button variant="secondary" onClick={onClose} className="flex-1">
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!allFilled} className="flex-1">
+          <Button onClick={handleSubmit} disabled={!allFilled} className="flex-1 bg-amber-600 hover:bg-amber-500 shadow-amber-600/20">
             Submit
           </Button>
         </div>
