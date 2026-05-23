@@ -63,6 +63,25 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onFi
       )}
 
       <div className="mx-auto max-w-3xl px-4 py-3">
+        {file && (
+          <div className="mb-2 flex items-center gap-2 rounded-lg border border-brand-600/30 bg-brand-600/10 px-3 py-2">
+            <svg className="h-4 w-4 shrink-0 text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span className="truncate text-xs text-neutral-300" title={file.name}>
+              {file.name}
+            </span>
+            <button
+              onClick={() => setFile(null)}
+              className="ml-auto shrink-0 rounded p-0.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
+
         <div className="flex items-end gap-2 rounded-xl border border-neutral-800 bg-neutral-900 p-2 focus-within:border-neutral-700 focus-within:ring-1 focus-within:ring-brand-500/20 transition-all">
           <div className="flex shrink-0 items-center gap-1.5 pl-1">
             <FileUpload onFileSelect={setFile} selectedFile={file} />
