@@ -22,11 +22,11 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div
         className={clsx(
-          'relative w-full max-w-lg rounded-xl border border-neutral-700 bg-neutral-900 shadow-2xl',
+          'relative max-w-lg rounded-xl border border-neutral-700 bg-neutral-900 shadow-2xl',
           'animate-[slideUp_0.2s_ease-out]',
           className,
         )}
