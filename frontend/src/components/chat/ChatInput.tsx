@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { clsx } from 'clsx';
 import { Button } from '../ui/Button';
 import { FileUpload } from './FileUpload';
-import { NeedsInfoDialog } from './NeedsInfoDialog';
 
 interface ChatInputProps {
   onSend: (prompt: string, file?: File) => void;
@@ -10,13 +9,12 @@ interface ChatInputProps {
   mode: 'legacy' | 'agentic';
   onModeChange: (mode: 'legacy' | 'agentic') => void;
   needsInfo: string[] | null;
-  onFillNeededInfo: (info: string) => void;
+  onOpenNeedsDialog?: () => void;
 }
 
-export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onFillNeededInfo }: ChatInputProps) {
+export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOpenNeedsDialog }: ChatInputProps) {
   const [prompt, setPrompt] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [needsDialogOpen, setNeedsDialogOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -45,7 +43,7 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onFi
       {needsInfo && needsInfo.length > 0 && (
         <div className="mx-auto max-w-3xl px-4 pt-3">
           <button
-            onClick={() => setNeedsDialogOpen(true)}
+            onClick={onOpenNeedsDialog}
             className="flex w-full items-center gap-2 rounded-lg border border-accent-600/30 bg-gradient-to-r from-accent-600/10 to-brand-600/10 px-4 py-3 text-sm text-accent-400 transition-colors hover:from-accent-600/15 hover:to-brand-600/15"
           >
             <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -55,13 +53,6 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onFi
           </button>
         </div>
       )}
-
-      <NeedsInfoDialog
-        open={needsDialogOpen}
-        questions={needsInfo || []}
-        onSubmit={(answers) => { setNeedsDialogOpen(false); onFillNeededInfo(answers); }}
-        onClose={() => setNeedsDialogOpen(false)}
-      />
 
       <div className="mx-auto max-w-3xl px-4 py-3">
         {file && (

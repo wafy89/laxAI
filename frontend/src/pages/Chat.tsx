@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { clsx } from 'clsx';
 import { ChatMessage } from '../components/chat/ChatMessage';
 import { ChatInput } from '../components/chat/ChatInput';
+import { NeedsInfoDialog } from '../components/chat/NeedsInfoDialog';
 import { Spinner } from '../components/ui/Spinner';
 import { Badge } from '../components/ui/Badge';
 import * as chatApi from '../api/chat';
@@ -20,6 +21,7 @@ export function Chat() {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'legacy' | 'agentic'>('agentic');
   const [needsInfo, setNeedsInfo] = useState<string[] | null>(null);
+  const [needsDialogOpen, setNeedsDialogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [aiHealthy, setAiHealthy] = useState<boolean | null>(null);
@@ -219,7 +221,14 @@ export function Chat() {
         mode={mode}
         onModeChange={setMode}
         needsInfo={needsInfo}
-        onFillNeededInfo={handleFillNeededInfo}
+        onOpenNeedsDialog={() => setNeedsDialogOpen(true)}
+      />
+
+      <NeedsInfoDialog
+        open={needsDialogOpen}
+        questions={needsInfo || []}
+        onSubmit={(answers) => { setNeedsDialogOpen(false); handleFillNeededInfo(answers); }}
+        onClose={() => setNeedsDialogOpen(false)}
       />
     </div>
   );
