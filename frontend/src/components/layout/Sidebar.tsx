@@ -30,15 +30,14 @@ export function Sidebar() {
   return (
     <aside className="flex h-full w-16 flex-col items-center border-r border-neutral-800 bg-neutral-950 py-4 md:w-64 md:items-stretch md:px-4">
       <div className="mb-8 flex items-center justify-center gap-3 md:justify-start md:px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-accent-500 shadow-lg shadow-brand-600/30">
-          <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-            <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M2 12l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
+        <div className="group flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-accent-500 shadow-lg shadow-brand-600/30 transition-all duration-500 hover:scale-110 hover:shadow-xl hover:shadow-accent-500/30">
+          <svg className="h-5 w-5 text-white transition-transform duration-700 group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+            <path d="M12 2L2 7l10 5 10-5-10-5z" className="transition-all duration-500 group-hover:translate-y-[-1px]" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M2 17l10 5 10-5" className="transition-all duration-500 group-hover:translate-y-[1px]" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M2 12l10 5 10-5" className="transition-all duration-500" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-        <span className="hidden text-base font-semibold tracking-tight md:block">
-          <span className="bg-gradient-to-r from-brand-400 to-accent-400 bg-clip-text text-transparent">LexAI</span>
+        <span className="bg-gradient-to-r from-brand-400 to-accent-400 bg-clip-text text-transparent bg-[length:200%_auto] animate-gradient">LexAI</span>
         </span>
       </div>
 
