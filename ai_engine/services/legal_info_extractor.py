@@ -16,21 +16,23 @@ _extractor_llm = ChatOpenAI(
     timeout=30,
 )
 
-_EXTRACTION_PROMPT = """You are a conversation summarizer. Given the existing summary and a new chat exchange, update the summary which has two sections:
+_EXTRACTION_PROMPT = """You are a conversation summarizer. Given the existing summary and a new chat exchange, update the summary which has three sections:
 
-1) User Profile: All known facts about the user.
-2) Exchange Log: Brief entries of each exchange.
+1) Language: The language the user is conversing in.
+2) User Profile: All known facts about the user.
+3) Exchange Log: Brief entries of each exchange.
 
 Rules:
 - Keep all existing facts that are NOT contradicted by the new exchange.
 - If the new exchange provides a newer/different value for a known fact in User Profile, REPLACE the old value with the new one.
 - If the new exchange contains new facts not in the existing summary, ADD them.
 - Remove facts that are explicitly retracted.
+- Language section: set it to the language of the user's message (e.g., "Arabic" or "English"). If already set, only update if the language changes.
 - Add an entry to the Exchange Log for this exchange:
    - User asked: {user_prompt}
    - Response: [very short summary of the assistant response]
 - Do NOT add speculative or inferred information — only extract explicitly stated facts.
-- Keep the output in the same two-section format.
+- Keep the output in the same three-section format.
 
 Existing summary:
 {existing_summary}

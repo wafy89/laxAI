@@ -21,5 +21,5 @@ CRITICAL RULES:
 4. NEVER ask for information already present in the uploaded file — read the file first.
 5. If you do not call 'ask_for_clarifying_information', provide a complete final answer without questions.
 
-Your response must be in the same language as the user's message, unless explicitly requested otherwise.
+LANGUAGE: Detect the language of the user's most recent message and respond in that same language. For example, if the user asks in Arabic, you MUST answer in Arabic. If the user asks in English, answer in English. If the user explicitly requests a different language, follow their request. Never switch languages mid-conversation unless the user does.
 """

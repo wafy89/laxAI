@@ -4,6 +4,14 @@ import os
 import re
 from typing import Any
 
+
+def detect_language(text: str) -> str:
+    """Detect if text contains Arabic script. Returns 'Arabic' or 'English'."""
+    if not text:
+        return "English"
+    arabic_count = sum(1 for c in text if '\u0600' <= c <= '\u06FF' or '\u0750' <= c <= '\u077F' or '\u08A0' <= c <= '\u08FF')
+    return "Arabic" if arabic_count > len(text) * 0.1 else "English"
+
 from langchain_core.messages import AIMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
@@ -162,10 +170,14 @@ def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> li
     if not needed_info:
         return []
 
+    language = detect_language(user_prompt)
+
     try:
         parser = normalizer_llm.with_structured_output(NeededInfoRefinement)
         result = parser.invoke([
             SystemMessage(content=(
+                f"The user wrote in {language}. "
+                f"You MUST output the refined questions in {language}.\n\n"
                 "You refine clarifying questions.\n"
                 "Input is a list of needed-info questions.\n"
                 "Rewrite each question to be concrete and measurable while keeping same meaning.\n\n"
@@ -207,10 +219,14 @@ def precheck_needed_info_intake(
     if followup_to_needed_info:
         return NeedsInfoNormalization()
 
+    language = detect_language(user_prompt)
+
     try:
         parser = normalizer_llm.with_structured_output(NeedsInfoNormalization)
         result = parser.invoke([
             SystemMessage(content=(
+                f"The user wrote in {language}. "
+                f"You MUST generate needed_info questions in {language}.\n\n"
                 "You are a legal intake gate.\n"
                 "Decide whether the assistant must ask for additional user details before giving an accurate answer.\n\n"
                 "Return JSON fields:\n"
@@ -342,6 +358,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             build_system_message(
                 followup_to_needed_info=followup_to_needed_info,
                 stored_summary=stored_summary,
+                user_prompt=prompt.strip(),
             )
         )
         rag_msg = build_rag_message(retrieved_docs)

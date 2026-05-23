@@ -79,9 +79,18 @@ _SYSTEM_TEMPLATE = (
 )
 
 
+def detect_language(text: str) -> str:
+    """Detect if text contains Arabic script. Returns 'Arabic' or 'English'."""
+    if not text:
+        return "English"
+    arabic_count = sum(1 for c in text if '\u0600' <= c <= '\u06FF' or '\u0750' <= c <= '\u077F' or '\u08A0' <= c <= '\u08FF')
+    return "Arabic" if arabic_count > len(text) * 0.1 else "English"
+
+
 def build_system_message(
     followup_to_needed_info: bool = False,
     stored_summary: str = "",
+    user_prompt: str = "",
 ) -> SystemMessage:
     """Build base system message with role, behavior, and mode instruction."""
     mode_instruction = (
@@ -90,16 +99,18 @@ def build_system_message(
         else NEEDS_INFO_FORMAT_INSTRUCTION
     )
 
+    language = detect_language(user_prompt or stored_summary)
+
     if stored_summary:
         role_detail = (
-            "Respond in the same language as the user's message, "
+            f"Respond in {language}, "
             "unless the user explicitly requests a specific language. "
             f"Previous conversation context: {stored_summary} "
         )
     else:
         role_detail = (
             "Provide accurate, concise legal information. "
-            "Respond in the same language as the user's message, "
+            f"Respond in {language}, "
             "unless the user explicitly requests a specific language. "
         )
 
