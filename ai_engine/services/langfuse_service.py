@@ -3,11 +3,10 @@ import os
 from typing import Any
 
 try:
-    from langfuse import Langfuse, propagate_attributes
+    from langfuse import Langfuse
     from langfuse.langchain import CallbackHandler
 except Exception:  # pragma: no cover - optional dependency
     Langfuse = None  # type: ignore[assignment]
-    propagate_attributes = None  # type: ignore[assignment]
     CallbackHandler = None  # type: ignore[assignment]
 
 

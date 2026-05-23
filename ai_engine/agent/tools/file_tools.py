@@ -23,10 +23,6 @@ def has_uploaded_file(user_id: str) -> bool:
     return user_id in _session_files
 
 
-def clear_uploaded_file(user_id: str) -> None:
-    _session_files.pop(user_id, None)
-
-
 @tool()
 def get_uploaded_file_content_tool(user_id: str = "") -> str:
     """

@@ -8,24 +8,23 @@ from langchain_core.messages import AIMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
-
-
-from ai_engine.services.chat_history_service import get_message_history
+from ai_engine.prompts.prompt_builder import (
+    build_system_message,
+    build_rag_message,
+    build_history_messages,
+    build_user_message,
+)
+from ai_engine.services.chat_history_service import (
+    get_message_history,
+    add_user_message_deduplicated,
+    add_ai_message_deduplicated,
+)
 from ai_engine.services.langfuse_service import (
     build_langfuse_runnable_config,
     create_chat_trace,
     create_rag_trace
 )
-from ai_engine.services.summarization_service import (
-    generate_summary,
-    get_or_create_summary,
-    update_summary,
-    get_stored_summary
-)
-from ai_engine.services.token_counter import (
-    should_summarize,
-    split_messages_for_summarization
-)
+from ai_engine.services.summarization_service import get_or_create_summary
 
 # Main LLM for responses
 llm = ChatOpenAI(
@@ -42,70 +41,8 @@ normalizer_llm = ChatOpenAI(
 )
 
 # Constants
-MAX_RECENT_MESSAGES = 4  # Keep last N messages verbatim
+MAX_RECENT_MESSAGES = 4
 MAX_CITATION_CHARS = 1700
-NEEDS_INFO_FORMAT_INSTRUCTION = """
-If the user's situation lacks necessary information for a complete answer, you MUST use ONLY this format — do NOT answer the question, do NOT give partial advice:
-
-[NEEDS_INFO]
-["<question 1>", "<question 2>", "..."]
-
-Rules:
-- NEVER provide any answer or advice when information is missing. Output ONLY [NEEDS_INFO] + the JSON list.
-- Return only [NEEDS_INFO] and one valid JSON list of all missing-info questions.
-- No introductions, no explanations, no final answer, no labels, no partial advice.
-- Each list item must be one direct question.
-- Keep each item short and specific.
-- Use the same language as the user for list items.
-- Include every required question in this single list (no staged batches).
-- Do not ask generic requirement-check questions.
-- Ask for concrete, verifiable inputs: exact level/value/date/status/document.
-- Prefer options or formats when relevant (examples: A1/A2/B1/B2/C1/C2, YYYY-MM-DD).
-
-Example (EN):
-User: I have a problem with my landlord.
-Assistant:
-[NEEDS_INFO]
-["Which country or state applies to your case?", "What happened exactly, and when?", "Do you have a written lease agreement?"]
-
-Example (AR):
-User: عندي مشكلة قانونية مع صاحب البيت.
-Assistant:
-[NEEDS_INFO]
-["في أي دولة أو ولاية تقع القضية؟", "ما الذي حدث بالضبط ومتى؟", "هل يوجد عقد إيجار مكتوب؟"]
-
-Bad vs Good (EN):
-Bad: "You can apply for citizenship but first tell me your language level." (wrong — gave advice AND asked)
-Good: [NEEDS_INFO] with only the questions (correct — no advice)
-Bad: "Do you meet the language requirements for citizenship?"
-Good: "What is your certified German language level (A1, A2, B1, B2, C1, or C2)?"
-""".strip()
-FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION = (
-    "The user is answering previously requested details. You MUST provide the best possible final answer now. "
-    "Do NOT ask any follow-up questions. Do NOT use [NEEDS_INFO]. "
-    "If any detail is still missing, make reasonable assumptions and answer based on what you have. "
-    "Never request additional information at this stage."
-)
-
-PERSISTENCE_GUARDRAIL_INSTRUCTION = (
-    "Behavior and memory guardrail:\n"
-    "- Keep legal reasoning consistent across turns.\n"
-    "- Preserve previously confirmed user facts unless the user explicitly corrects them.\n"
-    "- If old and new user facts conflict, keep the newest explicit user statement and mention the update briefly.\n"
-    "- Do not silently drop critical case facts (dates, status, documents, jurisdiction, prior decisions).\n"
-    "- Use prior context and summary as authoritative conversation memory."
-)
-CURRENT_QUESTION_PRIORITY_INSTRUCTION = (
-    "Priority instruction: Your primary focus is the user's most recent question at the end of the conversation. "
-    "Use conversation history, summaries, and legal documents only as supporting context. "
-    "Do not let historical context override or distract from answering the user's latest query."
-)
-APP_CRITICAL_CONTEXT = (
-    "Core app instruction:\n"
-    "- This assistant is a legal assistant.\n"
-    "- Prioritize factual consistency and stable behavior across long conversations.\n"
-    "- Keep previously established case facts unless the user explicitly updates them."
-)
 
 
 class NeedsInfoNormalization(BaseModel):
@@ -309,64 +246,18 @@ def precheck_needed_info_intake(
 
 
 async def build_context_messages(user_id: str) -> list:
-    """
-    Build optimized context for LLM:
-    - Use stored summary for old context (cheap) - optional
-    - Keep recent messages verbatim (accurate)
-    Returns: List of non-system messages only (system message added separately)
-    """
+    """Return the last N non-system messages from history (deduplicated)."""
     message_history = get_message_history(user_id)
-    all_messages = message_history.messages
-
-    if not all_messages:
-        return []
-
-    # Check if we need to summarize
-    if should_summarize(all_messages):
-        # Split: old messages to summarize, recent to keep
-        to_summarize, to_keep = split_messages_for_summarization(
-            all_messages,
-            keep_recent=MAX_RECENT_MESSAGES
-        )
-
-        # Get existing summary
-        stored_summary = get_stored_summary(user_id)
-
-        # If there are new messages to summarize, update the summary
-        if to_summarize:
-            # Combine old summary with new messages
-            context_to_summarize = []
-            if stored_summary:
-                context_to_summarize.append(
-                    SystemMessage(content=f"Previous context: {stored_summary}")
-                )
-            context_to_summarize.extend(to_summarize)
-
-            # Generate new summary (one-time cost)
-            new_summary = await generate_summary(context_to_summarize)
-
-            # Get last message ID for tracking
-            last_msg_id = to_summarize[-1].id if hasattr(to_summarize[-1], 'id') else None
-
-            # Save to database for future reuse
-            update_summary(user_id, new_summary, str(last_msg_id))
-
-        # Build final context: return recent messages only (no system message here)
-        recent_messages = [m for m in to_keep if not isinstance(m, SystemMessage)]
-        return recent_messages
-    else:
-        # Under token limit, use all messages as-is (skip system messages)
-        return [m for m in all_messages if not isinstance(m, SystemMessage)]
+    return build_history_messages(message_history.messages, max_messages=MAX_RECENT_MESSAGES)
 
 
 async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
     """
     Process chat with smart context management:
     1. Full history saved to SQL (for display)
-    2. Summarized context sent to LLM (for cost savings)
+    2. Prompt builder assembles system + RAG + history + user messages
     3. RAG context retrieved and injected for legal questions
     """
-    # Create Langfuse trace for the entire chat operation
     chat_trace = create_chat_trace(
         mode="legacy",
         user_id=user_id,
@@ -376,26 +267,28 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
     )
 
     try:
-        # Get message history
         message_history = get_message_history(user_id)
         history_before_user_message = message_history.messages
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
-        # Initialize summary record if needed.
         summary_model = get_or_create_summary(user_id)
         stored_summary = summary_model.summary or ""
 
-        # Add user message to history (permanent storage) — include file content if present
         user_msg = prompt.strip()
         if file_context:
-            user_msg = f"[Uploaded File Content]\n{file_context}\n\n[User Message]\n{prompt.strip()}"
-        message_history.add_user_message(user_msg)
+            user_msg = (
+                f"[Uploaded File Content]\n{file_context}\n\n"
+                f"[User Message]\n{prompt.strip()}"
+            )
+        add_user_message_deduplicated(message_history, user_msg)
 
-        # Store file content in session for follow-up questions
-        from ai_engine.agent.tools.file_tools import set_uploaded_file_content, get_uploaded_file_content, has_uploaded_file
+        from ai_engine.agent.tools.file_tools import (
+            set_uploaded_file_content,
+            get_uploaded_file_content,
+            has_uploaded_file,
+        )
         set_uploaded_file_content(user_id, file_context)
 
-        # Resolve effective file content: current upload > stored session file > empty
         if file_context.strip():
             effective_file = file_context.strip()
         elif has_uploaded_file(user_id):
@@ -403,7 +296,6 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         else:
             effective_file = ""
 
-        # Retrieve relevant documents from vector store (RAG)
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)
         try:
@@ -416,14 +308,9 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             if rag_trace:
                 rag_trace.update(output={"num_docs": len(retrieved_docs)})
                 rag_trace.end()
-        
+
         citations = build_citations(retrieved_docs)
 
-        # Build optimized context (chat history only, no system message)
-        context_messages = await build_context_messages(user_id)
-
-        # Pre-answer intake gate: enforce needs_more_info contract before final answer generation.
-        # Skip when a file is uploaded — the file provides context for the query.
         if effective_file:
             precheck = None
         else:
@@ -432,10 +319,13 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
                 stored_summary=stored_summary,
                 followup_to_needed_info=followup_to_needed_info
             )
+
         if precheck and precheck.needs_more_info and precheck.needed_info:
             needed_info = refine_needed_info_questions(prompt, precheck.needed_info)
-            response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-            message_history.add_ai_message(response_for_history)
+            response_for_history = (
+                f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+            )
+            add_ai_message_deduplicated(message_history, response_for_history)
             result = {
                 "answer": build_needs_more_info_answer(),
                 "citations": [],
@@ -447,52 +337,35 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
                 chat_trace.end()
             return result
 
-        # Add ONE system message based on context
-        if retrieved_docs:
-            # RAG context takes priority for legal questions
-            rag_prompt = build_rag_system_prompt(
-                retrieved_docs,
-                force_final_answer=followup_to_needed_info
+        context = []
+        context.append(
+            build_system_message(
+                followup_to_needed_info=followup_to_needed_info,
+                stored_summary=stored_summary,
             )
-            context_messages.insert(0, SystemMessage(content=rag_prompt))
-        elif stored_summary:
-            # Include conversation summary if available
-            mode_instruction = (
-                FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
-                if followup_to_needed_info
-                else NEEDS_INFO_FORMAT_INSTRUCTION
+        )
+        rag_msg = build_rag_message(retrieved_docs)
+        if rag_msg:
+            context.append(rag_msg)
+        context.extend(
+            build_history_messages(
+                history_before_user_message,
+                max_messages=MAX_RECENT_MESSAGES,
             )
-            summary_context = f"Previous conversation context: {stored_summary} "
-            context_messages.insert(0, SystemMessage(
-                content=f"{CURRENT_QUESTION_PRIORITY_INSTRUCTION}\nYou are a legal assistant AI. Respond in the same language as the user's message, unless the user explicitly requests a specific language. {summary_context}"
-                        "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
-                        f"{mode_instruction}"
-            ))
-        else:
-            # Generic system message for new conversations
-            mode_instruction = (
-                FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
-                if followup_to_needed_info
-                else NEEDS_INFO_FORMAT_INSTRUCTION
-            )
-            context_messages.insert(0, SystemMessage(
-                content=f"{CURRENT_QUESTION_PRIORITY_INSTRUCTION}\nYou are a legal assistant AI. Provide accurate, concise legal information. Respond in the same language as the user's message, unless the user explicitly requests a specific language. "
-                        "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
-                        f"{mode_instruction}"))
+        )
+        context.append(build_user_message(prompt, effective_file))
 
-        # Get AI response with optimized context
         trace_config = build_langfuse_runnable_config(
             mode="legacy",
             user_id=user_id,
             endpoint="/api/v1/chat",
         )
         if trace_config:
-            response = llm.invoke(context_messages, config=trace_config)
+            response = llm.invoke(context, config=trace_config)
         else:
-            response = llm.invoke(context_messages)
+            response = llm.invoke(context)
         response_text = response.content
 
-        # Check if model needs more information
         needs_more_info = False
         needed_info: list[str] = []
         final_answer = response_text
@@ -508,7 +381,9 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             needed_info = refine_needed_info_questions(prompt, needed_info)
             final_answer = build_needs_more_info_answer()
             if needed_info:
-                response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                response_for_history = (
+                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                )
         elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
             final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
         elif not followup_to_needed_info:
@@ -518,9 +393,10 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
                 needed_info = normalized.needed_info
                 needed_info = refine_needed_info_questions(prompt, needed_info)
                 final_answer = build_needs_more_info_answer()
-                response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                response_for_history = (
+                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                )
 
-        # Only return citations if the LLM actually used RAG documents
         if needs_more_info:
             citations = []
         else:
@@ -531,8 +407,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             else:
                 citations = []
 
-        # Save AI response to history (permanent storage)
-        message_history.add_ai_message(response_for_history)
+        add_ai_message_deduplicated(message_history, response_for_history)
 
         result = {
             "answer": final_answer,
@@ -540,13 +415,13 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             "needs_more_info": needs_more_info,
             "needed_info": needed_info
         }
-        
+
         if chat_trace:
             chat_trace.update(output=result)
             chat_trace.end()
-        
+
         return result
-        
+
     except Exception as e:
         if chat_trace:
             chat_trace.end()
@@ -558,33 +433,7 @@ def is_ai_configured() -> bool:
     return bool(os.getenv("OPENAI_API_KEY"))
 
 
-def build_rag_system_prompt(documents: list, force_final_answer: bool = False) -> str:
-    """Format retrieved documents into RAG system prompt."""
-    mode_instruction = (
-        FINAL_ANSWER_AFTER_DETAILS_INSTRUCTION
-        if force_final_answer
-        else NEEDS_INFO_FORMAT_INSTRUCTION
-    )
-    context_parts = [
-        f"{CURRENT_QUESTION_PRIORITY_INSTRUCTION}\nYou are a legal assistant AI with access to legal documents. Respond in the same language as the user's message, unless the user explicitly requests a specific language. Use the following relevant legal text to answer the user's question. "
-        "If the question lacks sufficient detail or context to provide an accurate legal answer, ask for the missing details first.\n"
-        f"{mode_instruction}\n\n"
-    ]
 
-    for i, doc in enumerate(documents, 1):
-        source = doc.metadata.get('source', 'Unknown')
-        legal_unit = doc.metadata.get('legal_unit', 'N/A')
-        unit_num = doc.metadata.get('unit_number', '')
-        content = doc.page_content.strip()
-
-        context_parts.append(f"\n--- Document {i} [{legal_unit} {unit_num}] (Source: {source}) ---")
-        context_parts.append(content)
-
-    context_parts.append(
-        "\nIf the provided legal text doesn't contain the answer, say so clearly.\n"
-        "If you used information from the legal documents above in your answer, you MUST end your response with the token [USED_RAG_CONTEXT]."
-    )
-    return "\n".join(context_parts)
 
 
 def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:

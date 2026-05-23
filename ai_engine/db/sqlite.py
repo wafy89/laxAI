@@ -48,10 +48,4 @@ def retry_on_lock(max_retries=3, delay=0.5):
     return decorator
 
 
-def get_ai_db():
-    """Get AI database session."""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+
