@@ -30,16 +30,20 @@ export function Sidebar() {
   return (
     <aside className="flex h-full w-16 flex-col items-center border-r border-neutral-800 bg-neutral-950 py-4 md:w-64 md:items-stretch md:px-4">
       <div className="mb-8 flex items-center justify-center gap-3 md:justify-start md:px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600">
-          <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-cyan-500 shadow-lg shadow-brand-600/30">
+          <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+            <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M2 12l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-        <span className="hidden text-base font-semibold tracking-tight md:block">LexAI</span>
+        <span className="hidden text-base font-semibold tracking-tight md:block">
+          <span className="bg-gradient-to-r from-brand-400 to-cyan-400 bg-clip-text text-transparent">LexAI</span>
+        </span>
       </div>
 
       <nav className="flex flex-col items-center gap-1 md:items-stretch">
-        {navItems.map((item) => (
+        {navItems.filter((item) => item.to !== '/admin' || user?.role === 'admin').map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
