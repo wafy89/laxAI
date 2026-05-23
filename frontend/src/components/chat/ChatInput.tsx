@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { clsx } from 'clsx';
 import { Button } from '../ui/Button';
 import { FileUpload } from './FileUpload';
+import { NeedsInfoDialog } from './NeedsInfoDialog';
 
 interface ChatInputProps {
   onSend: (prompt: string, file?: File) => void;
@@ -15,6 +16,7 @@ interface ChatInputProps {
 export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onFillNeededInfo }: ChatInputProps) {
   const [prompt, setPrompt] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [needsDialogOpen, setNeedsDialogOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -42,25 +44,24 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onFi
     <div className="border-t border-neutral-800 bg-neutral-950/80 backdrop-blur-sm">
       {needsInfo && needsInfo.length > 0 && (
         <div className="mx-auto max-w-3xl px-4 pt-3">
-          <div className="mb-2 flex items-center gap-2 text-xs text-amber-400">
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <button
+            onClick={() => setNeedsDialogOpen(true)}
+            className="flex w-full items-center gap-2 rounded-lg border border-accent-600/30 bg-gradient-to-r from-accent-600/10 to-brand-600/10 px-4 py-3 text-sm text-accent-400 transition-colors hover:from-accent-600/15 hover:to-brand-600/15"
+          >
+            <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            Additional information needed — click any question to answer it
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {needsInfo.map((q, i) => (
-              <button
-                key={i}
-                onClick={() => onFillNeededInfo(q)}
-                className="rounded-full border border-amber-700/50 bg-amber-900/20 px-3 py-1 text-xs text-amber-300 transition-colors hover:bg-amber-900/40"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
+            <span>{needsInfo.length} question{needsInfo.length > 1 ? 's' : ''} need answer — click to provide details</span>
+          </button>
         </div>
       )}
+
+      <NeedsInfoDialog
+        open={needsDialogOpen}
+        questions={needsInfo || []}
+        onSubmit={(answers) => { setNeedsDialogOpen(false); onFillNeededInfo(answers); }}
+        onClose={() => setNeedsDialogOpen(false)}
+      />
 
       <div className="mx-auto max-w-3xl px-4 py-3">
         {file && (
