@@ -174,5 +174,21 @@
 - Broadened needs_info JSON detection in `main_agent.py` to catch responses containing `"needs_more_info"` even without leading `{`
 
 
+### Auth Token Bugs (JWT 500 errors)
+- Known issue: Login/auth sometimes returns 500 or `detail: null` — likely a JWT/cookie deserialization issue in `backend/core/auth.py`
+- Workaround: clear browser cookies and re-login
+- Fix not yet applied
+
+### Todos (Next Session)
+
+#### Async Fix — Blocking Event Loop
+- **Problem**: `process_chat()` is `async def` but all I/O is synchronous
+- **Files**: `ai_engine/services/ai_service.py`, `ai_engine/agent/core/main_agent.py`
+- **Changes needed**:
+  - `llm.invoke()` → `await llm.ainvoke()` 
+  - `similarity_search()` → wrap in `asyncio.to_thread()`
+  - `normalizer_llm.invoke()` → `await parser.ainvoke()` everywhere
+  - `normalize_response_contract()`, `refine_needed_info_questions()`, `precheck_needed_info_intake()` → make `async def`
+
 ### Workflow Rule
 - Always ask the user before changing anything — never assume
