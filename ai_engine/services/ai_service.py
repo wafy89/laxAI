@@ -4,23 +4,20 @@ import os
 import re
 from typing import Any
 
-
-def detect_language(text: str) -> str:
-    """Detect if text contains Arabic script. Returns 'Arabic' or 'English'."""
-    if not text:
-        return "English"
-    arabic_count = sum(1 for c in text if '\u0600' <= c <= '\u06FF' or '\u0750' <= c <= '\u077F' or '\u08A0' <= c <= '\u08FF')
-    return "Arabic" if arabic_count > len(text) * 0.1 else "English"
-
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 from ai_engine.prompts.prompt_builder import (
     build_system_message,
+    build_summary_message,
     build_rag_message,
     build_history_messages,
     build_user_message,
+    build_intake_gate_context,
+    build_normalize_context,
+    build_refine_context,
+    build_translate_context,
 )
 from ai_engine.services.chat_history_service import (
     get_message_history,
@@ -111,6 +108,22 @@ def _dedupe_items(items: list[str]) -> list[str]:
     return result
 
 
+def try_parse_needs_info_json(text: str) -> list[str] | None:
+    """Try to parse a JSON needs_info response. Returns needed_info list or None."""
+    text = text.strip()
+    if not text or not (text.startswith('{') or '"needs_more_info"' in text):
+        return None
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
+            items = parsed.get("needed_info") or parsed.get("questions") or []
+            if isinstance(items, list) and items:
+                return _dedupe_items([str(q).strip() for q in items if q and str(q).strip()])
+    except (json.JSONDecodeError, TypeError):
+        pass
+    return None
+
+
 def build_needs_more_info_answer() -> str:
     """Short user-facing message when additional facts are required."""
     return "The system needs more information to provide an accurate response."
@@ -133,22 +146,7 @@ def normalize_response_contract(user_prompt: str, assistant_response: str) -> Ne
     """
     try:
         parser = normalizer_llm.with_structured_output(NeedsInfoNormalization)
-        result = parser.invoke([
-            SystemMessage(content=(
-                "You are a strict response normalizer.\n"
-                "Task: detect whether the assistant response is asking the user for more information.\n"
-                "Return JSON fields:\n"
-                "- needs_more_info: true/false\n"
-                "- needed_info: list of direct needed questions only\n\n"
-                "Rules:\n"
-                "- If assistant is requesting any additional user data (even after giving partial advice), needs_more_info=true.\n"
-                "- If the assistant gave a partial answer AND asked follow-up questions, needs_more_info is still true — extract the questions.\n"
-                "- needed_info must contain only explicit questions present in the assistant response.\n"
-                "- No paraphrase, no intro text, no explanations.\n"
-                "- If not requesting more info, return needs_more_info=false and needed_info=[]."
-            )),
-            SystemMessage(content=f"User prompt:\n{user_prompt}\n\nAssistant response:\n{assistant_response}")
-        ])
+        result = parser.invoke(build_normalize_context(user_prompt, assistant_response))
         if not isinstance(result, NeedsInfoNormalization):
             return NeedsInfoNormalization()
         normalized_questions = _dedupe_items([
@@ -170,31 +168,9 @@ def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> li
     if not needed_info:
         return []
 
-    language = detect_language(user_prompt)
-
     try:
         parser = normalizer_llm.with_structured_output(NeededInfoRefinement)
-        result = parser.invoke([
-            SystemMessage(content=(
-                f"The user wrote in {language}. "
-                f"You MUST output the refined questions in {language}.\n\n"
-                "You refine clarifying questions.\n"
-                "Input is a list of needed-info questions.\n"
-                "Rewrite each question to be concrete and measurable while keeping same meaning.\n\n"
-                "Rules:\n"
-                "- Keep only a JSON list in field `needed_info`.\n"
-                "- No intro text, no explanations.\n"
-                "- Keep the same language as the user prompt.\n"
-                "- Avoid generic requirement checks such as 'Do you meet requirements?'.\n"
-                "- Ask for exact values, levels, dates, statuses, or documents.\n"
-                "- Keep one question per missing fact.\n"
-                "- If a question is already specific, keep it as-is."
-            )),
-            SystemMessage(content=(
-                f"User prompt:\n{user_prompt}\n\n"
-                f"Needed questions:\n{json.dumps(needed_info, ensure_ascii=False)}"
-            ))
-        ])
+        result = parser.invoke(build_refine_context(user_prompt, needed_info))
         if not isinstance(result, NeededInfoRefinement):
             return needed_info
 
@@ -219,34 +195,9 @@ def precheck_needed_info_intake(
     if followup_to_needed_info:
         return NeedsInfoNormalization()
 
-    language = detect_language(user_prompt)
-
     try:
         parser = normalizer_llm.with_structured_output(NeedsInfoNormalization)
-        result = parser.invoke([
-            SystemMessage(content=(
-                f"The user wrote in {language}. "
-                f"You MUST generate needed_info questions in {language}.\n\n"
-                "You are a legal intake gate.\n"
-                "Decide whether the assistant must ask for additional user details before giving an accurate answer.\n\n"
-                "Return JSON fields:\n"
-                "- needs_more_info: true/false\n"
-                "- needed_info: list of all missing questions\n\n"
-                "Rules:\n"
-                "- If the user asks a personal eligibility/action question (e.g., 'can I apply', 'am I eligible', "
-                "'what should I do in my case'), and key facts are missing, set needs_more_info=true.\n"
-                "- If the user asks only general legal information, set needs_more_info=false.\n"
-                "- Use known facts from stored summary; do not ask questions already answered there.\n"
-                "- needed_info must be concrete and measurable (exact status, dates, levels, documents).\n"
-                "- Do not use generic requirement-check phrasing.\n"
-                "- Return the complete list in one response (no staged batches).\n"
-                "- If needs_more_info=false, return needed_info=[]."
-            )),
-            SystemMessage(content=(
-                f"Stored summary:\n{stored_summary or 'None'}\n\n"
-                f"User prompt:\n{user_prompt}"
-            ))
-        ])
+        result = parser.invoke(build_intake_gate_context(user_prompt, stored_summary))
         if not isinstance(result, NeedsInfoNormalization):
             return NeedsInfoNormalization()
 
@@ -357,10 +308,11 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         context.append(
             build_system_message(
                 followup_to_needed_info=followup_to_needed_info,
-                stored_summary=stored_summary,
-                user_prompt=prompt.strip(),
             )
         )
+        summary_msg = build_summary_message(stored_summary)
+        if summary_msg:
+            context.append(summary_msg)
         rag_msg = build_rag_message(retrieved_docs)
         if rag_msg:
             context.append(rag_msg)
@@ -404,15 +356,25 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
         elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
             final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
         elif not followup_to_needed_info:
-            normalized = normalize_response_contract(prompt, response_text)
-            if normalized.needs_more_info:
+            json_items = try_parse_needs_info_json(response_text)
+            if json_items is not None:
                 needs_more_info = True
-                needed_info = normalized.needed_info
+                needed_info = json_items
                 needed_info = refine_needed_info_questions(prompt, needed_info)
                 final_answer = build_needs_more_info_answer()
                 response_for_history = (
                     f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
                 )
+            else:
+                normalized = normalize_response_contract(prompt, response_text)
+                if normalized.needs_more_info:
+                    needs_more_info = True
+                    needed_info = normalized.needed_info
+                    needed_info = refine_needed_info_questions(prompt, needed_info)
+                    final_answer = build_needs_more_info_answer()
+                    response_for_history = (
+                        f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                    )
 
         if needs_more_info:
             citations = []
@@ -421,7 +383,8 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             if rag_used:
                 response_for_history = clean_answer
                 final_answer = strip_rag_used_token(final_answer)[0]
-            else:
+            documents_were_retrieved = bool(retrieved_docs)
+            if not rag_used and not documents_were_retrieved:
                 citations = []
 
         add_ai_message_deduplicated(message_history, response_for_history)
@@ -453,12 +416,24 @@ def is_ai_configured() -> bool:
 
 
 
+def _translate_to_german(text: str) -> str:
+    """Translate any language query to German for cross-lingual vector search."""
+    try:
+        result = normalizer_llm.invoke(build_translate_context(text))
+        translated = result.content.strip().strip('"\'')
+        return translated if translated else text
+    except Exception:
+        return text
+
+
 def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:
-    """Retrieve context chunks from vector store."""
+    """Retrieve context chunks from vector store.
+    Translates non-German queries to German before searching."""
     from ai_engine.db.vector_store import get_documents_store
 
+    translated = _translate_to_german(prompt)
     vector_store = get_documents_store()
-    docs = vector_store.similarity_search(prompt, k=k)
+    docs = vector_store.similarity_search(translated, k=k)
     return [doc for doc in docs if not doc.metadata.get("_init")]
 
 

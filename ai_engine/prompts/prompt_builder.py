@@ -78,19 +78,69 @@ _SYSTEM_TEMPLATE = (
     "{mode}"
 )
 
+_LANGUAGE_MATCH_INSTRUCTION = (
+    "IMPORTANT LANGUAGE RULE: You MUST output your response "
+    "in the EXACT SAME LANGUAGE as the user's message below. "
+    "Detect the user's language from their message and respond entirely in that language."
+)
 
-def detect_language(text: str) -> str:
-    """Detect if text contains Arabic script. Returns 'Arabic' or 'English'."""
-    if not text:
-        return "English"
-    arabic_count = sum(1 for c in text if '\u0600' <= c <= '\u06FF' or '\u0750' <= c <= '\u077F' or '\u08A0' <= c <= '\u08FF')
-    return "Arabic" if arabic_count > len(text) * 0.1 else "English"
+INTAKE_GATE_PROMPT = (
+    f"{_LANGUAGE_MATCH_INSTRUCTION}\n\n"
+    "You are a legal intake gate.\n"
+    "Decide whether the assistant must ask for additional user details before giving an accurate answer.\n\n"
+    "Return JSON fields:\n"
+    "- needs_more_info: true/false\n"
+    "- needed_info: list of all missing questions\n\n"
+    "Rules:\n"
+    "- If the user asks a personal eligibility/action question (e.g., 'can I apply', 'am I eligible', "
+    "'what should I do in my case'), and key facts are missing, set needs_more_info=true.\n"
+    "- If the user asks only general legal information, set needs_more_info=false.\n"
+    "- Use known facts from stored summary; do not ask questions already answered there.\n"
+    "- needed_info must be concrete and measurable (exact status, dates, levels, documents).\n"
+    "- Do not use generic requirement-check phrasing.\n"
+    "- Return the complete list in one response (no staged batches).\n"
+    "- If needs_more_info=false, return needed_info=[]."
+)
+
+NORMALIZE_CONTRACT_PROMPT = (
+    "You are a strict response normalizer.\n"
+    "Task: detect whether the assistant response is asking the user for more information.\n"
+    "Return JSON fields:\n"
+    "- needs_more_info: true/false\n"
+    "- needed_info: list of direct needed questions only\n\n"
+    "Rules:\n"
+    "- If assistant is requesting any additional user data (even after giving partial advice), needs_more_info=true.\n"
+    "- If the assistant gave a partial answer AND asked follow-up questions, needs_more_info is still true — extract the questions.\n"
+    "- needed_info must contain only explicit questions present in the assistant response.\n"
+    "- No paraphrase, no intro text, no explanations.\n"
+    "- If not requesting more info, return needs_more_info=false and needed_info=[]."
+)
+
+REFINE_QUESTIONS_PROMPT = (
+    f"{_LANGUAGE_MATCH_INSTRUCTION}\n\n"
+    "You refine clarifying questions.\n"
+    "Input is a list of needed-info questions.\n"
+    "Rewrite each question to be concrete and measurable while keeping same meaning.\n\n"
+    "Rules:\n"
+    "- Keep only a JSON list in field `needed_info`.\n"
+    "- No intro text, no explanations.\n"
+    "- Keep the same language as the user prompt.\n"
+    "- Avoid generic requirement checks such as 'Do you meet requirements?'.\n"
+    "- Ask for exact values, levels, dates, statuses, or documents.\n"
+    "- Keep one question per missing fact.\n"
+    "- If a question is already specific, keep it as-is."
+)
+
+TRANSLATE_TO_GERMAN_PROMPT = (
+    "Translate the following user query to German. "
+    "If the query is already in German, return it verbatim. "
+    "Output ONLY the translated text, no explanations, no quotes."
+)
 
 
 def build_system_message(
     followup_to_needed_info: bool = False,
-    stored_summary: str = "",
-    user_prompt: str = "",
+    language: str = "",
 ) -> SystemMessage:
     """Build base system message with role, behavior, and mode instruction."""
     mode_instruction = (
@@ -99,20 +149,11 @@ def build_system_message(
         else NEEDS_INFO_FORMAT_INSTRUCTION
     )
 
-    language = detect_language(user_prompt or stored_summary)
-
-    if stored_summary:
-        role_detail = (
-            f"Respond in {language}, "
-            "unless the user explicitly requests a specific language. "
-            f"Previous conversation context: {stored_summary} "
-        )
-    else:
-        role_detail = (
-            "Provide accurate, concise legal information. "
-            f"Respond in {language}, "
-            "unless the user explicitly requests a specific language. "
-        )
+    role_detail = (
+        "Provide accurate, concise legal information. "
+        f"Respond in the same language as the user's message ({language or 'detect automatically'}), "
+        "unless the user explicitly requests a specific language. "
+    )
 
     content = _SYSTEM_TEMPLATE.format(
         priority=CURRENT_QUESTION_PRIORITY_INSTRUCTION,
@@ -120,6 +161,13 @@ def build_system_message(
         mode=mode_instruction,
     )
     return SystemMessage(content=content)
+
+
+def build_summary_message(stored_summary: str) -> SystemMessage | None:
+    """Build a dedicated system message for the conversation summary, or None if empty."""
+    if not stored_summary:
+        return None
+    return SystemMessage(content=f"Previous conversation summary: {stored_summary}")
 
 
 def build_rag_message(documents: list[Any]) -> SystemMessage | None:
@@ -178,3 +226,45 @@ def build_user_message(
     else:
         content = prompt.strip()
     return HumanMessage(content=content)
+
+
+def build_intake_gate_context(
+    user_prompt: str,
+    stored_summary: str,
+) -> list[SystemMessage]:
+    """Build context messages for the precheck intake gate."""
+    return [
+        SystemMessage(content=INTAKE_GATE_PROMPT),
+        SystemMessage(content=f"Stored summary:\n{stored_summary or 'None'}\n\nUser prompt:\n{user_prompt}"),
+    ]
+
+
+def build_normalize_context(
+    user_prompt: str,
+    assistant_response: str,
+) -> list[SystemMessage]:
+    """Build context messages for response contract normalization."""
+    return [
+        SystemMessage(content=NORMALIZE_CONTRACT_PROMPT),
+        SystemMessage(content=f"User prompt:\n{user_prompt}\n\nAssistant response:\n{assistant_response}"),
+    ]
+
+
+def build_refine_context(
+    user_prompt: str,
+    needed_info: list[str],
+) -> list[SystemMessage]:
+    """Build context messages for refining needed-info questions."""
+    import json
+    return [
+        SystemMessage(content=REFINE_QUESTIONS_PROMPT),
+        SystemMessage(content=f"User prompt:\n{user_prompt}\n\nNeeded questions:\n{json.dumps(needed_info, ensure_ascii=False)}"),
+    ]
+
+
+def build_translate_context(text: str) -> list[SystemMessage]:
+    """Build context messages for translating a query to German."""
+    return [
+        SystemMessage(content=TRANSLATE_TO_GERMAN_PROMPT),
+        SystemMessage(content=f"Query:\n{text}"),
+    ]
