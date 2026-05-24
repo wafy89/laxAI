@@ -150,7 +150,9 @@ async def run_legal_assistant_agent(
                 rag_used = True
 
         # 2. Fallback: check if answer is a needs_info JSON object
-        if not needs_more_info_flag and answer.startswith('{'):
+        if not needs_more_info_flag and (
+            answer.startswith('{') or '"needs_more_info"' in answer
+        ):
             try:
                 parsed = json.loads(answer)
                 if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
