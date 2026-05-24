@@ -27,7 +27,7 @@ Rules:
 - If the new exchange provides a newer/different value for a known fact in User Profile, REPLACE the old value with the new one.
 - If the new exchange contains new facts not in the existing summary, ADD them.
 - Remove facts that are explicitly retracted.
-- Language section: set it to the language of the user's message (e.g., "Arabic" or "English"). If already set, only update if the language changes.
+- Language section: set it to the language of the user's message (e.g., "Arabic", "English", "French", "Spanish", etc.). If already set, only update if the language changes.
 - Add an entry to the Exchange Log for this exchange:
    - User asked: {user_prompt}
    - Response: [very short summary of the assistant response]
