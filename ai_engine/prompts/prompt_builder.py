@@ -131,13 +131,6 @@ REFINE_QUESTIONS_PROMPT = (
     "- If a question is already specific, keep it as-is."
 )
 
-TRANSLATE_TO_GERMAN_PROMPT = (
-    "Translate the following user query to German. "
-    "If the query is already in German, return it verbatim. "
-    "Output ONLY the translated text, no explanations, no quotes."
-)
-
-
 def build_system_message(
     followup_to_needed_info: bool = False,
     language: str = "",
@@ -261,10 +254,3 @@ def build_refine_context(
         SystemMessage(content=f"User prompt:\n{user_prompt}\n\nNeeded questions:\n{json.dumps(needed_info, ensure_ascii=False)}"),
     ]
 
-
-def build_translate_context(text: str) -> list[SystemMessage]:
-    """Build context messages for translating a query to German."""
-    return [
-        SystemMessage(content=TRANSLATE_TO_GERMAN_PROMPT),
-        SystemMessage(content=f"Query:\n{text}"),
-    ]

@@ -12,7 +12,7 @@ os.makedirs(FAISS_INDEX_DIR, exist_ok=True)
 def get_embeddings_model():
     """Get Ollama embeddings model (local)."""
     return OllamaEmbeddings(
-        model="nomic-embed-text",
+        model="qwen3-embedding:0.6b",
         base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
     )
 

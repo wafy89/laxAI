@@ -140,3 +140,39 @@
   - If `[USED_RAG_CONTEXT]` is present → keep citations, strip the token from the answer
   - If absent → clear citations to `[]`
 - Agentic flow: `rag_used` flag is returned from `run_legal_assistant_agent`; citations cleared when `False`
+
+## Session History (May 24)
+
+### Embedding Model Decision (Resolved May 25)
+- Switched to `qwen3-embedding:0.6b` via Ollama (639MB, 1024-dim, 32K context, 100+ languages)
+- Deleted old `faiss_index/` — nomic used 768-dim, incompatible with qwen3's 1024-dim
+- Translation-to-German workaround removed permanently — qwen3 handles multilingual natively
+- Need to re-upload documents via admin endpoint to rebuild FAISS index
+
+### Changes Made This Session
+
+#### Embedding Model Switch (May 25)
+- `vector_store.py`: `nomic-embed-text` → `qwen3-embedding:0.6b`
+- Deleted `faiss_index/` directory (incompatible dimensions)
+
+#### Prompt Refactoring (commit `0430f8b`)
+- **prompt_builder.py**: 
+  - Added `INTAKE_GATE_PROMPT`, `NORMALIZE_CONTRACT_PROMPT`, `REFINE_QUESTIONS_PROMPT` constants (moved from inline in `ai_service.py`)
+  - Added `_LANGUAGE_MATCH_INSTRUCTION` constant for stronger language adherence
+  - Added builder functions: `build_intake_gate_context()`, `build_normalize_context()`, `build_refine_context()`
+  - New function: `build_summary_message(stored_summary)` → returns `SystemMessage | None`
+  - Simplified `build_system_message()` — removed `stored_summary` and `user_prompt` params, added `language` param
+  - Removed binary `detect_language()` function (was Arabic/English-only)
+- **ai_service.py**:
+  - Context assembly: summary is now appended as a separate `SystemMessage` via `build_summary_message()` instead of being embedded in the system prompt
+  - Citations: check `retrieved_docs` length directly rather than checking for RAG msg presence
+
+#### Language Detection Fix (commit `04a4771`)
+- Extended legal info extractor prompt to support any language (not just "Arabic" or "English")
+
+#### Agentic JSON Fallback (commit `190a820`)
+- Broadened needs_info JSON detection in `main_agent.py` to catch responses containing `"needs_more_info"` even without leading `{`
+
+
+### Workflow Rule
+- Always ask the user before changing anything — never assume

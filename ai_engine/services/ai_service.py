@@ -17,7 +17,6 @@ from ai_engine.prompts.prompt_builder import (
     build_intake_gate_context,
     build_normalize_context,
     build_refine_context,
-    build_translate_context,
 )
 from ai_engine.services.chat_history_service import (
     get_message_history,
@@ -416,24 +415,13 @@ def is_ai_configured() -> bool:
 
 
 
-def _translate_to_german(text: str) -> str:
-    """Translate any language query to German for cross-lingual vector search."""
-    try:
-        result = normalizer_llm.invoke(build_translate_context(text))
-        translated = result.content.strip().strip('"\'')
-        return translated if translated else text
-    except Exception:
-        return text
-
-
 def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:
     """Retrieve context chunks from vector store.
-    Translates non-German queries to German before searching."""
+    OpenAI embeddings handle cross-lingual search natively."""
     from ai_engine.db.vector_store import get_documents_store
 
-    translated = _translate_to_german(prompt)
     vector_store = get_documents_store()
-    docs = vector_store.similarity_search(translated, k=k)
+    docs = vector_store.similarity_search(prompt, k=k)
     return [doc for doc in docs if not doc.metadata.get("_init")]
 
 
