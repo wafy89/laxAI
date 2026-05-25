@@ -94,7 +94,9 @@ async def run_legal_assistant_agent(
                 "Do NOT ask clarifying questions about information already in the file.\n"
                 "Do NOT ask for the user's immigration status, criminal record, or other unrelated details.\n"
                 "Explain what the file is about, summarize its key points, and recommend actions based on its content.\n"
-                "Only ask for clarification if the file content is genuinely unclear or incomplete.\n\n"
+                "Only ask for clarification if the file content is genuinely unclear or incomplete.\n"
+                "If the conversation history below contains references to other uploaded files, "
+                "give priority to this latest file content when deciding what to answer.\n\n"
                 f"FILE CONTENT:\n{effective_file}"
             )
         ))
