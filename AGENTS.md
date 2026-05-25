@@ -181,6 +181,10 @@
 
 ### Todos (Next Session)
 
+#### Create Playwright Testing Skill
+- Create `.opencode/skills/playwright-testing/SKILL.md` with setup, conventions, patterns, and run commands
+- Install `@playwright/test` as a dev dependency in `frontend/`
+
 #### Async Fix — Blocking Event Loop
 - **Problem**: `process_chat()` is `async def` but all I/O is synchronous
 - **Files**: `ai_engine/services/ai_service.py`, `ai_engine/agent/core/main_agent.py`
