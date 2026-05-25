@@ -8,11 +8,12 @@ interface ChatMessageProps {
   content: string;
   citations?: Citation[];
   fileContent?: string | null;
+  onViewFile?: (citation: Citation) => void;
 }
 
 const FILE_ATTACHED_PREFIX = '[File attached] ';
 
-export function ChatMessage({ role, content, citations, fileContent }: ChatMessageProps) {
+export function ChatMessage({ role, content, citations, fileContent, onViewFile }: ChatMessageProps) {
   const [showCitations, setShowCitations] = useState(false);
   const [showFileDialog, setShowFileDialog] = useState(false);
   const isUser = role === 'user';
@@ -71,7 +72,7 @@ export function ChatMessage({ role, content, citations, fileContent }: ChatMessa
               {showCitations && (
                 <div className="mt-2 space-y-2">
                   {citations.map((c, i) => (
-                    <CitationCard key={i} citation={c} />
+                    <CitationCard key={i} citation={c} onView={onViewFile} />
                   ))}
                 </div>
               )}

@@ -26,8 +26,11 @@ export interface RegisterRequest {
 
 export interface Citation {
   source_file: string;
+  file_id: string;
+  download_url: string | null;
   legal_unit: string | null;
   chunk_text: string;
+  page_number: number | null;
 }
 
 export interface ChatResponse {

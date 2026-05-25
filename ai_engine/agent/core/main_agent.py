@@ -1,3 +1,4 @@
+import asyncio
 import json
 from typing import Any, List, Tuple, Dict, Optional
 
@@ -11,7 +12,7 @@ from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_informa
 from ai_engine.agent.tools.file_tools import get_uploaded_file_content_tool, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
-from ai_engine.services.ai_service import build_needs_more_info_answer, normalize_response_contract, strip_rag_used_token
+from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
 
 
 def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
@@ -120,7 +121,7 @@ async def run_legal_assistant_agent(
     agent_output = await agent_executor.ainvoke(agent_input_dict, config=invoke_config)
 
     answer = agent_output.get('output', '').strip()
-    citations: List[Dict[str, Any]] = []
+    all_rag_docs: List[Any] = []
     needs_more_info_flag = False
     needed_info_list: List[str] = []
     rag_used = False
@@ -145,9 +146,16 @@ async def run_legal_assistant_agent(
                         break
                 except (json.JSONDecodeError, TypeError):
                     continue
-            # Secondary rag_used signal: agent called search_german_legal_documents
+            # Collect docs from RAG tool calls
             if tool_name == 'search_german_legal_documents':
                 rag_used = True
+                tool_input = step_action.tool_input
+                if isinstance(tool_input, dict):
+                    query = tool_input.get("query", str(tool_input))
+                else:
+                    query = str(tool_input)
+                docs = await asyncio.to_thread(retrieve_context_docs, query)
+                all_rag_docs.extend(docs)
 
         # 2. Fallback: check if answer is a needs_info JSON object
         if not needs_more_info_flag and (
@@ -173,8 +181,9 @@ async def run_legal_assistant_agent(
             except Exception:
                 pass
 
-    # Clear citations if RAG wasn't used or if asking for more info
-    if needs_more_info_flag or not rag_used:
-        citations = []
+    # Build grouped citations from all RAG tool results
+    citations: List[Dict[str, Any]] = []
+    if rag_used and not needs_more_info_flag and all_rag_docs:
+        citations = sync_build_citations(all_rag_docs)
 
     return answer, citations, needs_more_info_flag, needed_info_list, rag_used

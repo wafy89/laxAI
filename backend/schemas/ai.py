@@ -9,8 +9,11 @@ class AIRequest(BaseModel):
 
 class Citation(BaseModel):
     source_file: str
+    file_id: str = ""
+    download_url: Optional[str] = None
     legal_unit: Optional[str] = None
     chunk_text: str
+    page_number: Optional[int] = None
 
 
 class AIResponse(BaseModel):

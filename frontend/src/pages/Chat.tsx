@@ -3,6 +3,7 @@ import { clsx } from 'clsx';
 import { ChatMessage } from '../components/chat/ChatMessage';
 import { ChatInput } from '../components/chat/ChatInput';
 import { NeedsInfoDialog } from '../components/chat/NeedsInfoDialog';
+import { FileViewer } from '../components/chat/FileViewer';
 import { Spinner } from '../components/ui/Spinner';
 import { Badge } from '../components/ui/Badge';
 import * as chatApi from '../api/chat';
@@ -25,6 +26,12 @@ export function Chat() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [aiHealthy, setAiHealthy] = useState<boolean | null>(null);
+  const [viewerFile, setViewerFile] = useState<{
+    fileId: string;
+    fileName: string;
+    pageNumber: number | null;
+    highlightText: string;
+  } | null>(null);
 
   useEffect(() => {
     chatApi.checkAiHealth().then(setAiHealthy);
@@ -113,6 +120,15 @@ export function Chat() {
   const handleFillNeededInfo = useCallback((info: string) => {
     handleSend(info);
   }, [handleSend]);
+
+  const handleViewFile = useCallback((citation: ChatResponse['citations'][0]) => {
+    setViewerFile({
+      fileId: citation.file_id,
+      fileName: citation.source_file,
+      pageNumber: citation.page_number,
+      highlightText: citation.chunk_text,
+    });
+  }, []);
 
   const clearChat = () => {
     if (messages.length === 0) return;
@@ -205,6 +221,7 @@ export function Chat() {
                       content={msg.content}
                       citations={msg.citations}
                       fileContent={msg.fileContent}
+                      onViewFile={handleViewFile}
                     />
                   )}
                 </div>
@@ -230,6 +247,17 @@ export function Chat() {
         onSubmit={(answers) => { setNeedsDialogOpen(false); handleFillNeededInfo(answers); }}
         onClose={() => setNeedsDialogOpen(false)}
       />
+
+      {viewerFile && (
+        <FileViewer
+          isOpen
+          onClose={() => setViewerFile(null)}
+          fileId={viewerFile.fileId}
+          fileName={viewerFile.fileName}
+          pageNumber={viewerFile.pageNumber}
+          highlightText={viewerFile.highlightText}
+        />
+      )}
     </div>
   );
 }

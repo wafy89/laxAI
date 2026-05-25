@@ -426,17 +426,24 @@ def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:
 
 
 def build_citations(retrieved_docs: list[Any]) -> list[dict[str, Any]]:
-    """Build API-safe citation objects from retrieved documents."""
+    """Build citation objects from retrieved documents.
+    Each citation includes file_id and download_url for file download."""
     citations: list[dict[str, Any]] = []
     for doc in retrieved_docs:
         chunk_text = doc.page_content.strip()
         if len(chunk_text) > MAX_CITATION_CHARS:
             chunk_text = f"{chunk_text[:MAX_CITATION_CHARS].rstrip()}..."
 
+        file_id = str(doc.metadata.get("file_id", "") or "")
+
+        page = doc.metadata.get("page")
         citations.append({
             "source_file": str(doc.metadata.get("source", "Unknown")),
+            "file_id": file_id,
+            "download_url": f"/api/v1/files/{file_id}" if file_id else None,
             "legal_unit": doc.metadata.get("legal_unit"),
-            "chunk_text": chunk_text
+            "chunk_text": chunk_text,
+            "page_number": page + 1 if isinstance(page, int) else None,
         })
     return citations
 
