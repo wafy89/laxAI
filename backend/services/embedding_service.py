@@ -1,5 +1,8 @@
 """Embedding service: manages background embedding of uploaded files."""
+import concurrent.futures
 import threading
+
+EMBED_TIMEOUT_SECONDS = 300
 
 from fastapi import status
 from fastapi.responses import JSONResponse
@@ -18,8 +21,19 @@ def run_embedding(file_id: str, file_path: str):
             record.embedding_status = "processing"
             db.commit()
 
-        from ai_engine.services.rag_service import load_and_embed_file
-        result = load_and_embed_file(file_path, file_id)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+            from ai_engine.services.rag_service import load_and_embed_file
+            future = executor.submit(load_and_embed_file, file_path, file_id)
+            try:
+                result = future.result(timeout=EMBED_TIMEOUT_SECONDS)
+            except concurrent.futures.TimeoutError:
+                print(f"[EMBED] Timeout for file_id={file_id} after {EMBED_TIMEOUT_SECONDS}s")
+                record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
+                if record:
+                    record.embedding_status = "error"
+                    record.error_message = f"Embedding timed out after {EMBED_TIMEOUT_SECONDS // 60} minutes"
+                    db.commit()
+                return
 
         record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
         if record:
