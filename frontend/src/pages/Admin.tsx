@@ -22,7 +22,7 @@ function AdminDashboard() {
   const [showUploadModal, setShowUploadModal] = useState(false);
 
   const mountedRef = useRef(true);
-  const refreshTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     mountedRef.current = true;

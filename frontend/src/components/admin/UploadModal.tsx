@@ -51,8 +51,8 @@ export function UploadModal({ open, onClose, onUploadSuccess }: UploadModalProps
   const { file, phase, result, error } = state;
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const refreshTimerRef = useRef<ReturnType<typeof setTimeout>>();
-  const cancelSourceRef = useRef<ReturnType<typeof axios.CancelToken.source>>();
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const cancelSourceRef = useRef<ReturnType<typeof axios.CancelToken.source>>(undefined);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export function UploadModal({ open, onClose, onUploadSuccess }: UploadModalProps
       ) : (
         <UploadForm
           file={file}
-          uploading={phase === 'uploading'}
+          uploading={false}
           onFileChange={(f) => setState((prev) => ({ ...prev, file: f }))}
           onCancel={handleClose}
           onUpload={handleUpload}
