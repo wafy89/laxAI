@@ -40,7 +40,7 @@ def _latest_needed_info_from_history(messages: list[Any]) -> list[str]:
     return []
 
 
-async def process_chat_agentic(user_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
+async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
     """Process chat with the agentic flow while reusing shared history/summary stores."""
     # Create Langfuse trace for the entire agentic chat operation
     chat_trace = create_chat_trace(
@@ -52,7 +52,7 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
     )
 
     try:
-        message_history = get_message_history(user_id)
+        message_history = get_message_history(session_id)
         history_before_user_message = message_history.messages
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
         needed_info_from_prev = _latest_needed_info_from_history(history_before_user_message)
@@ -65,7 +65,7 @@ async def process_chat_agentic(user_id: str, prompt: str, file_context: str = ""
             user_msg = f"[Uploaded File Content]\n{file_context}\n\n[User Message]\n{prompt.strip()}"
         message_history.add_user_message(user_msg)
 
-        context_messages = await build_context_messages(user_id)
+        context_messages = await build_context_messages(session_id)
         # The current user prompt is passed separately as `input`; remove duplicate tail message.
         if (
                 context_messages

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ChatMessage } from '../components/chat/ChatMessage';
 import { ChatInput } from '../components/chat/ChatInput';
@@ -7,7 +8,7 @@ import { FileViewer } from '../components/chat/FileViewer';
 import { Spinner } from '../components/ui/Spinner';
 import { Badge } from '../components/ui/Badge';
 import * as chatApi from '../api/chat';
-import type { ChatResponse, ChatHistoryMessage } from '../types';
+import type { ChatResponse, ChatHistoryMessage, ChatSession } from '../types';
 
 type Message = {
   id: string;
@@ -18,12 +19,16 @@ type Message = {
 };
 
 export function Chat() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sessionId = searchParams.get('session_id') || '';
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'legacy' | 'agentic'>('agentic');
   const [needsInfo, setNeedsInfo] = useState<string[] | null>(null);
   const [needsDialogOpen, setNeedsDialogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [aiHealthy, setAiHealthy] = useState<boolean | null>(null);
   const [viewerFile, setViewerFile] = useState<{
@@ -33,12 +38,68 @@ export function Chat() {
     highlightText: string;
   } | null>(null);
 
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const prevSessionRef = useRef(sessionId);
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+        setRenamingId(null);
+      }
+    };
+    if (dropdownOpen) {
+      document.addEventListener('mousedown', handleClick);
+    }
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [dropdownOpen]);
+
   useEffect(() => {
     chatApi.checkAiHealth().then(setAiHealthy);
   }, []);
 
+  // Ensure we have a session — if none in URL, create/get default and redirect
   useEffect(() => {
-    chatApi.getChatHistory()
+    if (sessionId) {
+      setSessionReady(true);
+      return;
+    }
+    chatApi.listSessions()
+      .then((sessions) => {
+        if (sessions.length > 0) {
+          setSearchParams({ session_id: sessions[0].id }, { replace: true });
+        } else {
+          return chatApi.createSession();
+        }
+      })
+      .then((session) => {
+        if (session) {
+          setSearchParams({ session_id: session.id }, { replace: true });
+        }
+        setSessionReady(true);
+      })
+      .catch(() => {
+        setSessionReady(true);
+      });
+  }, []); // only on mount
+
+  // Load history when session changes
+  useEffect(() => {
+    if (!sessionId) return;
+
+    if (prevSessionRef.current !== sessionId) {
+      setMessages([]);
+      setHistoryLoaded(false);
+      prevSessionRef.current = sessionId;
+    }
+
+    chatApi.getChatHistory(sessionId)
       .then((data) => {
         const mapped: Message[] = data.messages.map((m: ChatHistoryMessage) => ({
           id: m.id,
@@ -52,13 +113,21 @@ export function Chat() {
       .catch(() => {
         setHistoryLoaded(true);
       });
-  }, []);
+  }, [sessionId]);
+
+  // Refresh session list when dropdown opens
+  useEffect(() => {
+    if (dropdownOpen) {
+      chatApi.listSessions().then(setSessions).catch(() => {});
+    }
+  }, [dropdownOpen]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
   const handleSend = useCallback(async (prompt: string, file?: File) => {
+    if (!sessionId) return;
     setNeedsInfo(null);
 
     const userMsg: Message = {
@@ -79,9 +148,9 @@ export function Chat() {
     try {
       let result: ChatResponse;
       if (mode === 'agentic') {
-        result = await chatApi.sendAgenticChatMessage(prompt, file);
+        result = await chatApi.sendAgenticChatMessage(prompt, file, sessionId);
       } else {
-        result = await chatApi.sendChatMessage(prompt, file);
+        result = await chatApi.sendChatMessage(prompt, file, sessionId);
       }
 
       setMessages((prev) => {
@@ -116,7 +185,7 @@ export function Chat() {
     } finally {
       setLoading(false);
     }
-  }, [mode]);
+  }, [mode, sessionId]);
 
   const handleFillNeededInfo = useCallback((info: string) => {
     handleSend(info);
@@ -131,10 +200,71 @@ export function Chat() {
     });
   }, []);
 
-  const clearChat = () => {
+  const currentSession = sessions.find((s) => s.id === sessionId);
+
+  const clearChat = async () => {
     if (messages.length === 0) return;
-    setMessages([]);
-    setNeedsInfo(null);
+    try {
+      const session = await chatApi.createSession();
+      setSessions((prev) => [session, ...prev]);
+      setSearchParams({ session_id: session.id }, { replace: true });
+    } catch {
+      setMessages([]);
+      setNeedsInfo(null);
+    }
+  };
+
+  const handleSelectSession = (id: string) => {
+    setDropdownOpen(false);
+    setRenamingId(null);
+    setSearchParams({ session_id: id }, { replace: true });
+  };
+
+  const handleNewSession = async () => {
+    try {
+      const session = await chatApi.createSession();
+      setSessions((prev) => [session, ...prev]);
+      setDropdownOpen(false);
+      setSearchParams({ session_id: session.id }, { replace: true });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleStartRename = (e: React.MouseEvent, session: ChatSession) => {
+    e.stopPropagation();
+    setRenamingId(session.id);
+    setRenameValue(session.title);
+  };
+
+  const handleFinishRename = async (id: string) => {
+    const title = renameValue.trim();
+    if (!title) { setRenamingId(null); return; }
+    try {
+      const updated = await chatApi.renameSession(id, title);
+      setSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    } catch { /* ignore */ }
+    setRenamingId(null);
+  };
+
+  const handleDeleteSession = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!confirm('Delete this session and all its messages?')) return;
+    try {
+      await chatApi.deleteSession(id);
+      const remaining = sessions.filter((s) => s.id !== id);
+      setSessions(remaining);
+      setDropdownOpen(false);
+      if (id === sessionId) {
+        if (remaining.length > 0) {
+          setSearchParams({ session_id: remaining[0].id }, { replace: true });
+        } else {
+          const session = await chatApi.createSession();
+          setSessions([session]);
+          setSearchParams({ session_id: session.id }, { replace: true });
+        }
+      }
+    } catch { /* ignore */ }
   };
 
   const getGreeting = () => {
@@ -167,11 +297,110 @@ export function Chat() {
     );
   };
 
+  if (!sessionReady) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-neutral-800 px-6 py-3">
         <div className="flex items-center gap-3">
-          <h1 className="text-sm font-semibold text-neutral-100">Chat</h1>
+          {/* Session dropdown */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => { setDropdownOpen(!dropdownOpen); setRenamingId(null); }}
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-neutral-100 hover:bg-neutral-800 transition-colors"
+            >
+              <svg className="h-4 w-4 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+              </svg>
+              <span className="max-w-[200px] truncate">
+                {currentSession?.title || 'Chat'}
+              </span>
+              <svg className="h-3.5 w-3.5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+
+            {dropdownOpen && (
+              <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-neutral-800 bg-neutral-900 shadow-xl">
+                <div className="p-1.5">
+                  <button
+                    onClick={handleNewSession}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 transition-colors"
+                  >
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    New Chat
+                  </button>
+                </div>
+
+                <div className="border-t border-neutral-800" />
+
+                <div className="max-h-64 overflow-y-auto p-1.5">
+                  {sessions.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-neutral-600">No sessions yet</div>
+                  ) : (
+                    sessions.map((session) => (
+                      <div
+                        key={session.id}
+                        onClick={() => { if (renamingId !== session.id) handleSelectSession(session.id); }}
+                        className={clsx(
+                          'group flex items-center rounded-md px-3 py-2 text-sm cursor-pointer transition-colors',
+                          session.id === sessionId
+                            ? 'bg-neutral-800 text-neutral-200'
+                            : 'text-neutral-500 hover:bg-neutral-800/60 hover:text-neutral-300',
+                        )}
+                      >
+                        {renamingId === session.id ? (
+                          <input
+                            autoFocus
+                            className="flex-1 bg-transparent text-sm outline-none"
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            onBlur={() => handleFinishRename(session.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleFinishRename(session.id);
+                              if (e.key === 'Escape') { setRenamingId(null); }
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        ) : (
+                          <span className="flex-1 truncate">{session.title}</span>
+                        )}
+                        <div className="ml-2 hidden gap-0.5 group-hover:flex">
+                          <button
+                            onClick={(e) => handleStartRename(e, session)}
+                            className="rounded p-0.5 text-neutral-600 hover:text-neutral-300"
+                            title="Rename"
+                          >
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                          </button>
+                          <button
+                            onClick={(e) => handleDeleteSession(e, session.id)}
+                            className="rounded p-0.5 text-neutral-600 hover:text-red-400"
+                            title="Delete"
+                          >
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
           <Badge variant={mode === 'agentic' ? 'success' : 'default'}>
             {mode === 'agentic' ? 'Agentic' : 'Legacy'}
           </Badge>

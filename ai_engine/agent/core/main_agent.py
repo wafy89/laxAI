@@ -118,6 +118,15 @@ async def run_legal_assistant_agent(
         # `file_context` is managed by `set_uploaded_file_content`, not passed directly to agent `invoke`.
     }
 
+    print("\n" + "=" * 80)
+    print(f"[AGENTIC LLM CONTEXT] user_id={user_id} | input={user_prompt[:100]}")
+    print(f"  chat_history ({len(full_agent_history_for_input)} messages):")
+    for i, msg in enumerate(full_agent_history_for_input):
+        role = type(msg).__name__.replace("Message", "")
+        preview = str(msg.content)[:200].replace("\n", " ")
+        print(f"    [{i}] {role}: {preview}")
+    print("=" * 80 + "\n")
+
     agent_output = await agent_executor.ainvoke(agent_input_dict, config=invoke_config)
 
     answer = agent_output.get('output', '').strip()

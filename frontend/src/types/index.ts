@@ -53,6 +53,13 @@ export interface ChatHistory {
   messages: ChatHistoryMessage[];
 }
 
+export interface ChatSession {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface UploadedFileInfo {
   id: string;
   filename: string;

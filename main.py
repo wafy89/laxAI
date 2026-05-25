@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from ai_engine.db.sqlite import engine as ai_engine, Base as AiBase
+from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel  # noqa: ensure tables created
 from backend.api.v1 import routes_chat, routes_admin, routes_files, health, routes_user
 from backend.db.api.sqlite import engine as api_engine, Base as ApiBase
 

@@ -8,10 +8,10 @@ from ai_engine.db.sqlite import engine as _engine
 from backend.schemas.chat import ChatMessage
 
 
-def get_message_history(user_id: str) -> SQLChatMessageHistory:
-    """Get or create SQL-backed chat message history for a user"""
+def get_message_history(session_id: str) -> SQLChatMessageHistory:
+    """Get or create SQL-backed chat message history for a session"""
     return SQLChatMessageHistory(
-        session_id=user_id,
+        session_id=session_id,
         connection=_engine,
         table_name="chat_history"
     )
@@ -84,9 +84,9 @@ def add_ai_message_deduplicated(
     message_history.add_ai_message(content)
 
 
-def get_user_chat_history(user_id: str) -> list[ChatMessage]:
-    """Get user's complete chat history"""
-    message_history = get_message_history(user_id)
+def get_user_chat_history(session_id: str, user_id: str) -> list[ChatMessage]:
+    """Get chat history for a session"""
+    message_history = get_message_history(session_id)
 
     return [
         convert_to_schema_message(msg, user_id)

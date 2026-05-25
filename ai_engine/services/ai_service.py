@@ -211,13 +211,13 @@ def precheck_needed_info_intake(
         return NeedsInfoNormalization()
 
 
-async def build_context_messages(user_id: str) -> list:
+async def build_context_messages(session_id: str) -> list:
     """Return the last N non-system messages from history (deduplicated)."""
-    message_history = get_message_history(user_id)
+    message_history = get_message_history(session_id)
     return build_history_messages(message_history.messages, max_messages=MAX_RECENT_MESSAGES)
 
 
-async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
+async def process_chat(user_id: str, session_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
     """
     Process chat with smart context management:
     1. Full history saved to SQL (for display)
@@ -233,7 +233,7 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
     )
 
     try:
-        message_history = get_message_history(user_id)
+        message_history = get_message_history(session_id)
         history_before_user_message = message_history.messages
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
@@ -328,6 +328,15 @@ async def process_chat(user_id: str, prompt: str, file_context: str = "") -> dic
             user_id=user_id,
             endpoint="/api/v1/chat",
         )
+
+        print("\n" + "=" * 80)
+        print(f"[LEGACY LLM CONTEXT] session_id={session_id} | {len(context)} messages")
+        for i, msg in enumerate(context):
+            role = type(msg).__name__.replace("Message", "")
+            preview = str(msg.content)[:200].replace("\n", " ")
+            print(f"  [{i}] {role}: {preview}")
+        print("=" * 80 + "\n")
+
         if trace_config:
             response = llm.invoke(context, config=trace_config)
         else:

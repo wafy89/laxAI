@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from datetime import datetime
+from typing import Optional
 
 
 class ChatMessageBase(BaseModel):
@@ -19,3 +20,21 @@ class ChatMessage(ChatMessageBase):
 
 class ChatHistory(BaseModel):
     messages: list[ChatMessage]
+
+
+class ChatSessionResponse(BaseModel):
+    id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class CreateSessionRequest(BaseModel):
+    title: Optional[str] = None
+
+
+class UpdateSessionRequest(BaseModel):
+    title: str
