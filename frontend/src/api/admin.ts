@@ -1,5 +1,5 @@
 import api from './client';
-import type { UploadResponse, VectorStoreInfo } from '../types';
+import type { UploadResponse, UploadedFileInfo } from '../types';
 import type { CancelToken } from 'axios';
 
 export async function uploadAdminFile(file: File, cancelToken?: CancelToken): Promise<UploadResponse> {
@@ -12,7 +12,7 @@ export async function uploadAdminFile(file: File, cancelToken?: CancelToken): Pr
   return response.data;
 }
 
-export async function getVectorStoreInfo(): Promise<VectorStoreInfo> {
-  const response = await api.get<VectorStoreInfo>('/admin/admin/vector-store-info');
+export async function getUploadedFiles(): Promise<UploadedFileInfo[]> {
+  const response = await api.get<UploadedFileInfo[]>('/admin/admin/files');
   return response.data;
 }

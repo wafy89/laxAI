@@ -100,6 +100,29 @@ async def upload_file(
     }
 
 
+@router.get("/files")
+async def list_files(
+        current_user: UserModel = Depends(get_current_admin_user),
+        db: Session = Depends(get_db)
+):
+    """List all uploaded files with embedding status."""
+    files = db.query(UploadedFileModel).order_by(UploadedFileModel.uploaded_at.desc()).all()
+    return [
+        {
+            "id": f.id,
+            "filename": f.filename,
+            "original_filename": f.original_filename,
+            "size_bytes": f.size_bytes,
+            "content_type": f.content_type,
+            "uploaded_by": f.uploaded_by,
+            "uploaded_at": f.uploaded_at.isoformat(),
+            "embedding_status": f.embedding_status,
+            "error_message": f.error_message,
+        }
+        for f in files
+    ]
+
+
 @router.get("/vector-store-info")
 async def get_vector_store_info(
         current_user: UserModel = Depends(get_current_admin_user)

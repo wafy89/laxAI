@@ -53,13 +53,16 @@ export interface ChatHistory {
   messages: ChatHistoryMessage[];
 }
 
-export interface VectorStoreInfo {
-  total_chunks: number;
-  sources: Record<string, {
-    chunks: number;
-    legal_units: string[];
-    total_chars: number;
-  }>;
+export interface UploadedFileInfo {
+  id: string;
+  filename: string;
+  original_filename: string;
+  size_bytes: number;
+  content_type: string | null;
+  uploaded_by: string;
+  uploaded_at: string;
+  embedding_status: string;
+  error_message: string | null;
 }
 
 export interface UploadResponse {

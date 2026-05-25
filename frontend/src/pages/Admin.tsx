@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
-import { VectorStoreCard } from '../components/admin/VectorStoreCard';
+import { UploadedFilesCard } from '../components/admin/UploadedFilesCard';
 import { UploadModal } from '../components/admin/UploadModal';
 import * as adminApi from '../api/admin';
-import type { VectorStoreInfo } from '../types';
+import type { UploadedFileInfo } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Admin() {
@@ -16,9 +16,9 @@ export function Admin() {
 }
 
 function AdminDashboard() {
-  const [vectorInfo, setVectorInfo] = useState<VectorStoreInfo | null>(null);
-  const [loadingInfo, setLoadingInfo] = useState(false);
-  const [infoError, setInfoError] = useState('');
+  const [files, setFiles] = useState<UploadedFileInfo[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [showUploadModal, setShowUploadModal] = useState(false);
 
   const mountedRef = useRef(true);
@@ -26,31 +26,31 @@ function AdminDashboard() {
 
   useEffect(() => {
     mountedRef.current = true;
-    fetchVectorInfo();
+    fetchFiles();
     return () => {
       mountedRef.current = false;
       clearTimeout(refreshTimerRef.current);
     };
   }, []);
 
-  async function fetchVectorInfo() {
+  async function fetchFiles() {
     if (!mountedRef.current) return;
-    setLoadingInfo(true);
-    setInfoError('');
+    setLoading(true);
+    setError('');
     try {
-      const info = await adminApi.getVectorStoreInfo();
-      if (mountedRef.current) setVectorInfo(info);
+      const data = await adminApi.getUploadedFiles();
+      if (mountedRef.current) setFiles(data);
     } catch (err: any) {
       if (mountedRef.current)
-        setInfoError(err?.response?.data?.detail || 'Failed to load vector store info');
+        setError(err?.response?.data?.detail || 'Failed to load uploaded files');
     } finally {
-      if (mountedRef.current) setLoadingInfo(false);
+      if (mountedRef.current) setLoading(false);
     }
   }
 
   const handleUploadSuccess = () => {
     clearTimeout(refreshTimerRef.current);
-    refreshTimerRef.current = setTimeout(() => fetchVectorInfo(), 3000);
+    refreshTimerRef.current = setTimeout(() => fetchFiles(), 3000);
   };
 
   return (
@@ -69,11 +69,11 @@ function AdminDashboard() {
           </Button>
         </div>
 
-        <VectorStoreCard
-          info={vectorInfo}
-          loading={loadingInfo}
-          error={infoError}
-          onRefresh={fetchVectorInfo}
+        <UploadedFilesCard
+          files={files}
+          loading={loading}
+          error={error}
+          onRefresh={fetchFiles}
         />
       </div>
 
