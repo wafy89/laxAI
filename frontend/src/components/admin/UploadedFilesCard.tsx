@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { Spinner } from '../ui/Spinner';
 import { AlertBanner } from './AlertBanner';
 import { formatBytes } from '../../utils/format';
+import * as adminApi from '../../api/admin';
 import type { UploadedFileInfo } from '../../types';
 
 interface UploadedFilesCardProps {
@@ -29,6 +31,41 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export function UploadedFilesCard({ files, loading, error, onRefresh }: UploadedFilesCardProps) {
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  const canReembed = (file: UploadedFileInfo) => {
+    if (file.embedding_status === 'pending' || file.embedding_status === 'error') return true;
+    if (file.embedding_status === 'processing') {
+      const elapsed = Date.now() - new Date(file.uploaded_at).getTime();
+      return elapsed > 3_600_000;
+    }
+    return false;
+  };
+
+  const handleDelete = async (fileId: string) => {
+    setActionLoading(fileId);
+    try {
+      await adminApi.deleteFile(fileId);
+      setConfirmDelete(null);
+      onRefresh();
+    } catch {
+      setConfirmDelete(null);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleReembed = async (fileId: string) => {
+    setActionLoading(fileId);
+    try {
+      await adminApi.reembedFile(fileId);
+      onRefresh();
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   return (
     <Card className="mb-6">
       <CardHeader>
@@ -73,6 +110,45 @@ export function UploadedFilesCard({ files, loading, error, onRefresh }: Uploaded
                     <>
                       <span className="text-neutral-700">·</span>
                       <span className="text-red-400">{file.error_message}</span>
+                    </>
+                  )}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  {confirmDelete === file.id ? (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-neutral-400">Delete this file?</span>
+                      <button
+                        onClick={() => handleDelete(file.id)}
+                        disabled={actionLoading === file.id}
+                        className="rounded bg-red-700 px-2 py-1 text-white hover:bg-red-600 disabled:opacity-50"
+                      >
+                        {actionLoading === file.id ? 'Deleting...' : 'Confirm'}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDelete(null)}
+                        className="rounded bg-neutral-700 px-2 py-1 text-neutral-300 hover:bg-neutral-600"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => setConfirmDelete(file.id)}
+                        className="text-xs text-red-400 hover:text-red-300 disabled:opacity-50"
+                        disabled={actionLoading === file.id}
+                      >
+                        Delete
+                      </button>
+                      {canReembed(file) && (
+                        <button
+                          onClick={() => handleReembed(file.id)}
+                          disabled={actionLoading === file.id}
+                          className="text-xs text-amber-400 hover:text-amber-300 disabled:opacity-50"
+                        >
+                          {actionLoading === file.id ? 'Re-embedding...' : 'Re-embed'}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>

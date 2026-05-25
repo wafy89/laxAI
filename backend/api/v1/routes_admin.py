@@ -1,13 +1,13 @@
 import hashlib
 import os
 
-from fastapi import APIRouter, BackgroundTasks, UploadFile, File, Depends, HTTPException, status
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_admin_user
 from backend.db.api.models import UserModel, UploadedFileModel
 from backend.db.api.sqlite import get_db
-from backend.services.embedding_service import existing_record_response, embed_in_background
+from backend.services.embedding_service import existing_record_response, embed_in_background, delete_vector_embeddings
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -21,7 +21,6 @@ async def upload_file(
         file: UploadFile = File(...),
         current_user: UserModel = Depends(get_current_admin_user),
         db: Session = Depends(get_db),
-        background_tasks: BackgroundTasks = None,
 ):
     """
     Upload a file (admin only).
@@ -84,8 +83,7 @@ async def upload_file(
     db.refresh(file_record)
 
     # Kick off background embedding
-    if background_tasks:
-        background_tasks.add_task(embed_in_background, file_record.id, file_record.file_path)
+    embed_in_background(file_record.id, file_record.file_path)
 
     return {
         "message": "File uploaded successfully. Embedding in progress.",
@@ -121,6 +119,77 @@ async def list_files(
         }
         for f in files
     ]
+
+
+@router.delete("/files/{file_id}")
+async def delete_file(
+        file_id: str,
+        current_user: UserModel = Depends(get_current_admin_user),
+        db: Session = Depends(get_db),
+):
+    """Delete a file record and its physical file. Also removes FAISS embeddings."""
+    record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+
+    # Remove from FAISS
+    removed = 0
+    try:
+        removed = delete_vector_embeddings(file_id)
+    except Exception as e:
+        pass
+
+    # Delete physical file
+    if os.path.exists(record.file_path):
+        try:
+            os.remove(record.file_path)
+        except Exception as e:
+            pass
+
+    # Delete DB record
+    db.delete(record)
+    db.commit()
+
+    return {
+        "message": "File deleted",
+        "file_id": file_id,
+        "chunks_removed": removed,
+    }
+
+
+@router.post("/files/{file_id}/reembed")
+async def reembed_file(
+        file_id: str,
+        current_user: UserModel = Depends(get_current_admin_user),
+        db: Session = Depends(get_db),
+):
+    """Re-embed a file that is stuck in pending or error status."""
+    record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+
+    if not os.path.exists(record.file_path):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Physical file not found on disk")
+
+    # Delete existing embeddings
+    try:
+        delete_vector_embeddings(file_id)
+    except Exception as e:
+        pass
+
+    # Reset status
+    record.embedding_status = "pending"
+    record.error_message = None
+    db.commit()
+
+    # Kick off background embedding
+    embed_in_background(file_id, record.file_path)
+
+    return {
+        "message": "Re-embedding started",
+        "file_id": file_id,
+        "embedding_status": "pending",
+    }
 
 
 @router.get("/vector-store-info")

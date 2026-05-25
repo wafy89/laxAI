@@ -16,3 +16,11 @@ export async function getUploadedFiles(): Promise<UploadedFileInfo[]> {
   const response = await api.get<UploadedFileInfo[]>('/admin/admin/files');
   return response.data;
 }
+
+export async function deleteFile(fileId: string): Promise<void> {
+  await api.delete(`/admin/admin/files/${fileId}`);
+}
+
+export async function reembedFile(fileId: string): Promise<void> {
+  await api.post(`/admin/admin/files/${fileId}/reembed`);
+}
