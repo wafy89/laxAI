@@ -26,6 +26,7 @@ function AdminDashboard() {
   const [uploading, setUploading] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadResult, setUploadResult] = useState<UploadResponse | null>(null);
+  const [uploadError, setUploadError] = useState('');
   const [showUploadModal, setShowUploadModal] = useState(false);
 
   const fetchVectorInfo = useCallback(async () => {
@@ -49,6 +50,7 @@ function AdminDashboard() {
     if (!uploadFile) return;
     setUploading(true);
     setUploadResult(null);
+    setUploadError('');
     try {
       const result = await adminApi.uploadAdminFile(uploadFile);
       setUploadResult(result);
@@ -57,8 +59,7 @@ function AdminDashboard() {
     } catch (err: any) {
       setUploadResult(null);
       const msg = err?.response?.data?.detail || err?.message || 'Upload failed';
-      console.error('Upload error:', err);
-      alert(msg);
+      setUploadError(msg);
     } finally {
       setUploading(false);
     }
@@ -148,7 +149,7 @@ function AdminDashboard() {
 
       <Modal
         open={showUploadModal}
-        onClose={() => { setShowUploadModal(false); setUploadResult(null); setUploadFile(null); }}
+        onClose={() => { setShowUploadModal(false); setUploadResult(null); setUploadError(''); setUploadFile(null); }}
         title="Upload Document"
       >
         {uploadResult ? (
@@ -167,6 +168,15 @@ function AdminDashboard() {
             </div>
             <Button onClick={() => { setShowUploadModal(false); setUploadResult(null); }} className="w-full">
               Done
+            </Button>
+          </div>
+        ) : uploadError ? (
+          <div className="space-y-4">
+            <div className="rounded-lg border border-red-800/50 bg-red-900/20 px-4 py-3 text-sm text-red-400">
+              {uploadError}
+            </div>
+            <Button onClick={() => { setUploadError(''); setUploadFile(null); }} variant="secondary" className="w-full">
+              Try Again
             </Button>
           </div>
         ) : (

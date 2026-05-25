@@ -101,13 +101,14 @@ export function Chat() {
         setNeedsInfo(result.needed_info);
       }
     } catch (err: any) {
+      const msg = err?.response?.data?.detail || err?.message || 'Something went wrong. Please try again.';
       setMessages((prev) => {
         const updated = [...prev];
         const last = updated[updated.length - 1];
         if (last.id === assistantPlaceholder.id) {
           updated[updated.length - 1] = {
             ...last,
-            content: 'Sorry, something went wrong. Please try again.',
+            content: msg,
           };
         }
         return updated;

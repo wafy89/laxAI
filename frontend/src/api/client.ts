@@ -3,7 +3,7 @@ import axios from 'axios';
 const api = axios.create({
   baseURL: '/api/v1',
   withCredentials: true,
-  timeout: 60000,
+  timeout: 300000,
 });
 
 api.interceptors.response.use(
