@@ -181,6 +181,10 @@
 
 ### Todos (Next Session)
 
+#### Delete Failed Embedding Files
+- When a file upload results in `embedding_status: "error"`, allow admin to delete the file record + physical file
+- Add a delete endpoint or a "Delete" button in the upload result modal
+
 #### Create Playwright Testing Skill
 - Create `.opencode/skills/playwright-testing/SKILL.md` with setup, conventions, patterns, and run commands
 - Install `@playwright/test` as a dev dependency in `frontend/`

@@ -71,9 +71,7 @@ export interface UploadResponse {
   path: string;
   uploaded_by: string;
   uploaded_at: string;
-  embedding: {
-    embedded: boolean;
-    chunks: number;
-    error: string | null;
-  };
+  embedding_status: string;
 }
+
+

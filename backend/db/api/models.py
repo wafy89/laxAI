@@ -32,3 +32,5 @@ class UploadedFileModel(Base):
     uploaded_by = Column(String, ForeignKey("users.id"), nullable=False)
     uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     content_hash = Column(String, nullable=True, index=True)
+    embedding_status = Column(String, nullable=False, default="pending")
+    error_message = Column(String, nullable=True)

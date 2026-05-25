@@ -1,13 +1,13 @@
 import hashlib
 import os
 
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, BackgroundTasks, UploadFile, File, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_admin_user
 from backend.db.api.models import UserModel, UploadedFileModel
 from backend.db.api.sqlite import get_db
+from backend.services.embedding_service import existing_record_response, embed_in_background
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -20,15 +20,16 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 async def upload_file(
         file: UploadFile = File(...),
         current_user: UserModel = Depends(get_current_admin_user),
-        db: Session = Depends(get_db)
+        db: Session = Depends(get_db),
+        background_tasks: BackgroundTasks = None,
 ):
     """
     Upload a file (admin only).
-    Checks for duplicate content via SHA-256 before saving or embedding.
+    Saves file, creates DB record with embedding_status=pending,
+    then embeds in background.
     """
-    max_size = 300 * 1024 * 1024  # 300MB
+    max_size = 100 * 1024 * 1024  # 100MB
 
-    # Read file content into memory for hashing
     raw = await file.read()
     file_size = len(raw)
 
@@ -40,20 +41,11 @@ async def upload_file(
 
     content_hash = hashlib.sha256(raw).hexdigest()
 
-    # Duplicate check — same content already uploaded?
     existing = db.query(UploadedFileModel).filter(
         UploadedFileModel.content_hash == content_hash
     ).first()
     if existing:
-        return JSONResponse(
-            status_code=status.HTTP_409_CONFLICT,
-            content={
-                "detail": "A file with identical content was already uploaded.",
-                "existing_file_id": existing.id,
-                "existing_filename": existing.original_filename,
-                "uploaded_at": existing.uploaded_at.isoformat(),
-            }
-        )
+        return existing_record_response(existing)
 
     # Safe filename (cross-platform)
     safe_filename = os.path.basename(file.filename.replace(" ", "_"))
@@ -76,7 +68,7 @@ async def upload_file(
             detail=f"Failed to save file: {str(e)}"
         )
 
-    # Persist metadata (including hash)
+    # Persist metadata with status=pending
     file_record = UploadedFileModel(
         filename=safe_filename,
         original_filename=file.filename,
@@ -85,27 +77,18 @@ async def upload_file(
         content_type=file.content_type,
         uploaded_by=current_user.id,
         content_hash=content_hash,
+        embedding_status="pending",
     )
     db.add(file_record)
     db.commit()
     db.refresh(file_record)
 
-    # Auto-embed into RAG (only for new content)
-    embedding_result = {"embedded": False, "chunks": 0, "error": None}
-    try:
-        from ai_engine.services.rag_service import load_and_embed_file
-        result = load_and_embed_file(file_record.file_path, file_record.id)
-        if "error" in result:
-            embedding_result["error"] = result["error"]
-        else:
-            embedding_result["embedded"] = True
-            embedding_result["chunks"] = result.get("chunks_added", 0)
-    except Exception as e:
-        embedding_result["error"] = str(e)
+    # Kick off background embedding
+    if background_tasks:
+        background_tasks.add_task(embed_in_background, file_record.id, file_record.file_path)
 
     return {
-        "message": "File uploaded and embedded successfully" if embedding_result[
-            "embedded"] else "File uploaded but embedding failed",
+        "message": "File uploaded successfully. Embedding in progress.",
         "file_id": file_record.id,
         "filename": safe_filename,
         "original_filename": file.filename,
@@ -113,7 +96,7 @@ async def upload_file(
         "path": str(file_path),
         "uploaded_by": current_user.email,
         "uploaded_at": file_record.uploaded_at.isoformat(),
-        "embedding": embedding_result
+        "embedding_status": "pending",
     }
 
 
@@ -121,21 +104,14 @@ async def upload_file(
 async def get_vector_store_info(
         current_user: UserModel = Depends(get_current_admin_user)
 ):
-    """
-    Debug endpoint: Show all documents in the vector store.
-    Admin only.
-    """
+    """Debug endpoint: Show all documents in the vector store."""
     try:
         from ai_engine.db.vector_store import get_documents_store
         vector_store = get_documents_store()
 
-        # Get all documents (with empty query to get everything)
         all_docs = vector_store.similarity_search("", k=100)
-
-        # Filter out dummy init documents
         all_docs = [doc for doc in all_docs if not doc.metadata.get("_init")]
 
-        # Group by source file
         sources = {}
         for doc in all_docs:
             source = doc.metadata.get('source', 'Unknown')
