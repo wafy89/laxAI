@@ -12,7 +12,7 @@ os.makedirs(FAISS_INDEX_DIR, exist_ok=True)
 def get_embeddings_model():
     """Get Ollama embeddings model (local)."""
     return OllamaEmbeddings(
-        model="qwen3-embedding:0.6b",
+        model="bge-m3",
         base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
     )
 
@@ -30,8 +30,8 @@ def get_vector_store(index_name: str = "default") -> FAISS:
     embeddings = get_embeddings_model()
     index_path = os.path.join(FAISS_INDEX_DIR, index_name)
 
-    # Try to load existing index
-    if os.path.exists(index_path):
+    # Try to load existing index (must contain actual index files)
+    if os.path.exists(os.path.join(index_path, "index.faiss")):
         return FAISS.load_local(
             index_path, embeddings, allow_dangerous_deserialization=True
         )

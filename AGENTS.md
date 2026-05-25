@@ -143,17 +143,19 @@
 
 ## Session History (May 24)
 
-### Embedding Model Decision (Resolved May 25)
-- Switched to `qwen3-embedding:0.6b` via Ollama (639MB, 1024-dim, 32K context, 100+ languages)
-- Deleted old `faiss_index/` — nomic used 768-dim, incompatible with qwen3's 1024-dim
-- Translation-to-German workaround removed permanently — qwen3 handles multilingual natively
+### Embedding Model Decision (Resolved May 25 → May 25 v2)
+- Switched to `bge-m3` via Ollama (567M / ~1.2GB, 1024-dim, 8192 context, 100+ languages)
+- Best multilingual quality for retrieval — handles German→German and cross-lingual queries
+- Battle-tested on Ollama with no known hang issues; fits 16GB Mac alongside LLM
+- Deleted old `faiss_index/` — embeddings from `qwen3-embedding:0.6b` are incompatible with `bge-m3`
+- Translation-to-German workaround removed permanently — bge-m3 handles multilingual natively
 - Need to re-upload documents via admin endpoint to rebuild FAISS index
 
 ### Changes Made This Session
 
-#### Embedding Model Switch (May 25)
-- `vector_store.py`: `nomic-embed-text` → `qwen3-embedding:0.6b`
-- Deleted `faiss_index/` directory (incompatible dimensions)
+#### Embedding Model Switch (May 25 — bge-m3)
+- `vector_store.py`: `qwen3-embedding:0.6b` → `bge-m3`
+- Deleted `faiss_index/documents/index.faiss` and `index.pkl` (incompatible embeddings)
 
 #### Prompt Refactoring (commit `0430f8b`)
 - **prompt_builder.py**: 
