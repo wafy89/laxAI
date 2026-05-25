@@ -1,10 +1,12 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from langchain_community.chat_message_histories import SQLChatMessageHistory
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 
 from ai_engine.db.sqlite import engine as _engine
+from backend.schemas.ai import Citation
 from backend.schemas.chat import ChatMessage
 
 
@@ -44,6 +46,16 @@ def _extract_file_content(raw: str) -> str | None:
     return None
 
 
+def _extract_citations(msg: Any) -> list[dict]:
+    """Extract citations from additional_kwargs if present."""
+    if not isinstance(msg, AIMessage):
+        return []
+    raw = msg.additional_kwargs.get("citations", [])
+    if isinstance(raw, list):
+        return raw
+    return []
+
+
 def convert_to_schema_message(msg, user_id: str) -> ChatMessage:
     """Convert LangChain message to schema format"""
     role = "unknown"
@@ -54,12 +66,21 @@ def convert_to_schema_message(msg, user_id: str) -> ChatMessage:
     elif isinstance(msg, SystemMessage):
         role = "system"
 
+    citations_data = _extract_citations(msg)
+    citations_parsed = []
+    for c in citations_data:
+        try:
+            citations_parsed.append(Citation(**c))
+        except Exception:
+            pass
+
     return ChatMessage(
         id=str(uuid.uuid4()),
         user_id=user_id,
         role=role,
         content=_clean_for_display(msg.content),
         file_content=_extract_file_content(msg.content),
+        citations=citations_parsed,
         created_at=datetime.utcnow()
     )
 
@@ -82,6 +103,17 @@ def add_ai_message_deduplicated(
     if messages and isinstance(messages[-1], AIMessage) and messages[-1].content == content:
         return
     message_history.add_ai_message(content)
+
+
+def add_ai_message_with_citations(
+    message_history: SQLChatMessageHistory, content: str, citations: list[dict]
+) -> None:
+    """Add AI message with citations stored in additional_kwargs."""
+    messages = message_history.messages
+    if messages and isinstance(messages[-1], AIMessage) and messages[-1].content == content:
+        return
+    msg = AIMessage(content=content, additional_kwargs={"citations": citations})
+    message_history.add_message(msg)
 
 
 def get_user_chat_history(session_id: str, user_id: str) -> list[ChatMessage]:

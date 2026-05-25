@@ -22,6 +22,7 @@ from ai_engine.services.chat_history_service import (
     get_message_history,
     add_user_message_deduplicated,
     add_ai_message_deduplicated,
+    add_ai_message_with_citations,
 )
 from ai_engine.services.langfuse_service import (
     build_langfuse_runnable_config,
@@ -291,7 +292,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             response_for_history = (
                 f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
             )
-            add_ai_message_deduplicated(message_history, response_for_history)
+            add_ai_message_with_citations(message_history, response_for_history, [])
             result = {
                 "answer": build_needs_more_info_answer(),
                 "citations": [],
@@ -333,7 +334,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         print(f"[LEGACY LLM CONTEXT] session_id={session_id} | {len(context)} messages")
         for i, msg in enumerate(context):
             role = type(msg).__name__.replace("Message", "")
-            preview = str(msg.content)[:200].replace("\n", " ")
+            preview = str(msg.content).replace("\n", " ")
             print(f"  [{i}] {role}: {preview}")
         print("=" * 80 + "\n")
 
@@ -395,7 +396,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             if not rag_used and not documents_were_retrieved:
                 citations = []
 
-        add_ai_message_deduplicated(message_history, response_for_history)
+        add_ai_message_with_citations(message_history, response_for_history, citations)
 
         result = {
             "answer": final_answer,
@@ -419,9 +420,6 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
 def is_ai_configured() -> bool:
     """Check if AI service is properly configured"""
     return bool(os.getenv("OPENAI_API_KEY"))
-
-
-
 
 
 def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:

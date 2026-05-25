@@ -194,7 +194,8 @@ def build_history_messages(
     messages: list[BaseMessage],
     max_messages: int = 4,
 ) -> list[BaseMessage]:
-    """Return the last N non-system messages, skipping consecutive duplicates."""
+    """Return the last N non-system messages, skipping consecutive duplicates.
+    Strips citations from additional_kwargs so they are not passed to the LLM."""
     non_system = [m for m in messages if not isinstance(m, SystemMessage)]
     recent = non_system[-max_messages:] if len(non_system) > max_messages else non_system
 
@@ -202,7 +203,11 @@ def build_history_messages(
     for msg in recent:
         if result and result[-1].content == msg.content:
             continue
-        result.append(msg)
+        cleaned = msg.__class__(
+            content=msg.content,
+            additional_kwargs={k: v for k, v in msg.additional_kwargs.items() if k != "citations"},
+        )
+        result.append(cleaned)
     return result
 
 

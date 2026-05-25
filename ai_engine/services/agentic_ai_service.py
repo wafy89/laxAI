@@ -15,7 +15,10 @@ from ai_engine.services.ai_service import (
     extract_needed_info,
     last_ai_requested_needed_info,
 )
-from ai_engine.services.chat_history_service import get_message_history
+from ai_engine.services.chat_history_service import (
+    get_message_history,
+    add_ai_message_with_citations,
+)
 from ai_engine.services.langfuse_service import (
     build_langfuse_runnable_config,
     create_chat_trace
@@ -92,13 +95,15 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
 
         if needs_more_info:
             response_for_history = f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+            citations = []
         else:
             response_for_history = answer
-        message_history.add_ai_message(response_for_history)
 
         # Only return citations if the agent actually used RAG documents
         if not rag_used:
             citations = []
+
+        add_ai_message_with_citations(message_history, response_for_history, citations)
 
         result = {
             "answer": answer,

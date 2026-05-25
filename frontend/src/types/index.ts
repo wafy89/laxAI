@@ -47,6 +47,7 @@ export interface ChatHistoryMessage {
   user_id: string;
   created_at: string;
   file_content: string | null;
+  citations: Citation[];
 }
 
 export interface ChatHistory {

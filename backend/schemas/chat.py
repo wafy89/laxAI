@@ -2,6 +2,8 @@ from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 
+from backend.schemas.ai import Citation
+
 
 class ChatMessageBase(BaseModel):
     role: str
@@ -13,6 +15,7 @@ class ChatMessage(ChatMessageBase):
     user_id: str
     created_at: datetime
     file_content: str | None = None
+    citations: list[Citation] = []
 
     class Config:
         from_attributes = True
