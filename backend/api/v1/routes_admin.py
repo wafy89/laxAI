@@ -1,7 +1,8 @@
+import hashlib
 import os
-import shutil
 
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_admin_user
@@ -23,25 +24,41 @@ async def upload_file(
 ):
     """
     Upload a file (admin only).
-    Saves files to the local 'uploads' directory and stores metadata in database.
+    Checks for duplicate content via SHA-256 before saving or embedding.
     """
-    # Validate file size (max 100MB)
-    max_size = 100 * 1024 * 1024  # 100MB
-    file.file.seek(0, 2)  # Seek to end
-    file_size = file.file.tell()
-    file.file.seek(0)  # Reset to beginning
+    max_size = 300 * 1024 * 1024  # 300MB
+
+    # Read file content into memory for hashing
+    raw = await file.read()
+    file_size = len(raw)
 
     if file_size > max_size:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="File too large. Maximum size is 100MB."
+            detail=f"File too large. Maximum size is {max_size}MB."
         )
 
-    # Create safe filename (cross-platform)
+    content_hash = hashlib.sha256(raw).hexdigest()
+
+    # Duplicate check — same content already uploaded?
+    existing = db.query(UploadedFileModel).filter(
+        UploadedFileModel.content_hash == content_hash
+    ).first()
+    if existing:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": "A file with identical content was already uploaded.",
+                "existing_file_id": existing.id,
+                "existing_filename": existing.original_filename,
+                "uploaded_at": existing.uploaded_at.isoformat(),
+            }
+        )
+
+    # Safe filename (cross-platform)
     safe_filename = os.path.basename(file.filename.replace(" ", "_"))
     file_path = os.path.join(UPLOAD_DIR, safe_filename)
 
-    # Check if file already exists
     counter = 1
     filename, file_ext = os.path.splitext(safe_filename)
     while os.path.exists(file_path):
@@ -51,30 +68,29 @@ async def upload_file(
 
     # Save the file
     try:
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        with open(file_path, "wb") as f:
+            f.write(raw)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to save file: {str(e)}"
         )
-    finally:
-        file.file.close()
 
-    # Save metadata to database
+    # Persist metadata (including hash)
     file_record = UploadedFileModel(
         filename=safe_filename,
         original_filename=file.filename,
         file_path=str(file_path),
         size_bytes=file_size,
         content_type=file.content_type,
-        uploaded_by=current_user.id
+        uploaded_by=current_user.id,
+        content_hash=content_hash,
     )
     db.add(file_record)
     db.commit()
     db.refresh(file_record)
 
-    # Auto-embed file into RAG vector store
+    # Auto-embed into RAG (only for new content)
     embedding_result = {"embedded": False, "chunks": 0, "error": None}
     try:
         from ai_engine.services.rag_service import load_and_embed_file
@@ -115,6 +131,8 @@ async def get_vector_store_info(
 
         # Get all documents (with empty query to get everything)
         all_docs = vector_store.similarity_search("", k=100)
+
+        # Filter out dummy init documents
         all_docs = [doc for doc in all_docs if not doc.metadata.get("_init")]
 
         # Group by source file

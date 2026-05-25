@@ -31,3 +31,4 @@ class UploadedFileModel(Base):
     content_type = Column(String, nullable=True)
     uploaded_by = Column(String, ForeignKey("users.id"), nullable=False)
     uploaded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    content_hash = Column(String, nullable=True, index=True)
