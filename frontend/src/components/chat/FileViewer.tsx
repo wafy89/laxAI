@@ -23,6 +23,7 @@ export function FileViewer({ isOpen, onClose, fileId, fileName, pageNumber, high
   const [fileData, setFileData] = useState<ArrayBuffer | null>(null);
   const [fileText, setFileText] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number | null>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
   const isPdf = fileName.toLowerCase().endsWith('.pdf');
@@ -32,18 +33,36 @@ export function FileViewer({ isOpen, onClose, fileId, fileName, pageNumber, high
     setFileData(null);
     setFileText(null);
     setNumPages(null);
+    setPdfError(null);
     setLoading(true);
 
     api.get(`/files/${fileId}`, {
       responseType: isPdf ? 'arraybuffer' : 'text',
     }).then((res) => {
+      if (res.status !== 200) {
+        setFileText(`Server returned ${res.status}`);
+        return;
+      }
       if (isPdf) {
         setFileData(res.data);
       } else {
         setFileText(res.data as string);
       }
-    }).catch(() => {
-      setFileText('Failed to load file.');
+    }).catch((err) => {
+      const status = err?.response?.status || err?.status || 'network';
+      const rawData = err?.response?.data;
+      let detail = err?.message || 'Unknown error';
+      if (rawData) {
+        try {
+          const decoder = new TextDecoder('utf-8');
+          const text = rawData instanceof ArrayBuffer ? decoder.decode(rawData) : String(rawData);
+          const parsed = JSON.parse(text);
+          detail = parsed.detail || detail;
+        } catch {
+          detail = String(rawData).substring(0, 200);
+        }
+      }
+      setFileText(`Failed to load file (${status}): ${detail}`);
     }).finally(() => {
       setLoading(false);
     });
@@ -126,10 +145,15 @@ export function FileViewer({ isOpen, onClose, fileId, fileName, pageNumber, high
           </div>
         )}
 
-        {!loading && isPdf && fileData && (
+        {!loading && isPdf && pdfError && (
+          <div className="py-10 text-center text-sm text-red-400">{pdfError}</div>
+        )}
+
+        {!loading && isPdf && fileData && !pdfError && (
           <Document
             file={fileData}
             onLoadSuccess={onDocumentLoadSuccess}
+            onLoadError={(err) => setPdfError(`Failed to render PDF: ${err?.message || err}`)}
             loading={<div className="flex justify-center py-20"><Spinner /></div>}
           >
             <Page
