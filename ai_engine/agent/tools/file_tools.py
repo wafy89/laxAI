@@ -3,13 +3,18 @@ from langchain_core.tools import BaseTool, tool
 # Session-scoped file content store (keyed by user_id)
 _session_files: dict[str, str] = {}
 
+# Tracks the current request's user_id so the tool can look up the file
+# without requiring the LLM to supply it. Set before each agent invocation.
+_current_user_id: str = ""
+
 
 def set_uploaded_file_content(user_id: str, content: str) -> None:
-    """Store file content for a specific user session."""
+    """Store or update file content for a specific user session.
+    Only stores non-empty content. Does NOT clear existing content
+    when called without a file — so follow-up messages retain access.
+    """
     if content.strip():
         _session_files[user_id] = content.strip()
-    elif user_id in _session_files:
-        del _session_files[user_id]
 
 
 def get_uploaded_file_content(user_id: str = "") -> str:
@@ -23,14 +28,20 @@ def has_uploaded_file(user_id: str) -> bool:
     return user_id in _session_files
 
 
+def _set_tool_user_id(user_id: str) -> None:
+    """Set the current request's user_id for the file content tool."""
+    global _current_user_id
+    _current_user_id = user_id
+
+
 @tool()
-def get_uploaded_file_content_tool(user_id: str = "") -> str:
+def get_uploaded_file_content_tool() -> str:
     """
     Retrieves the content of the currently uploaded file for analysis.
     Use this tool if the user's question refers to a recently uploaded file.
     Returns the extracted text content or a message if no file is present.
     """
-    return get_uploaded_file_content(user_id)
+    return get_uploaded_file_content(_current_user_id)
 
 
 get_uploaded_file_content_tool: BaseTool

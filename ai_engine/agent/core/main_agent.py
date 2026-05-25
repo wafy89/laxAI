@@ -9,7 +9,7 @@ from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI
 
 from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_information
-from ai_engine.agent.tools.file_tools import get_uploaded_file_content_tool, set_uploaded_file_content
+from ai_engine.agent.tools.file_tools import _set_tool_user_id, get_uploaded_file_content_tool, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
 from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
@@ -111,6 +111,10 @@ async def run_legal_assistant_agent(
         full_agent_history_for_input.append(SystemMessage(content=followup_instruction))
 
     full_agent_history_for_input.extend(chat_history)
+
+    # Let the file-content tool know which user's file to look up.
+    # The LLM cannot supply the user_id itself, so we set it here before invoke.
+    _set_tool_user_id(user_id)
 
     agent_input_dict = {
         "input": user_prompt,
