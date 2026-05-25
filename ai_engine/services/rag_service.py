@@ -127,13 +127,15 @@ def load_and_embed_file(file_path: str, file_id: Optional[str] = None) -> dict:
             from langchain_community.document_loaders import PyPDFLoader
             loader = PyPDFLoader(file_path)
             documents = loader.load()
+            for doc in documents:
+                doc.metadata["source"] = os.path.basename(file_path)
         except Exception as e:
             return {"error": f"PDF processing failed: {str(e)}"}
     else:
         # Text files
         with open(file_path, 'r', encoding='utf-8') as f:
             text = f.read()
-        documents = [Document(page_content=text, metadata={"source": file_path})]
+        documents = [Document(page_content=text, metadata={"source": os.path.basename(file_path)})]
 
     # Add file_id to metadata if provided
     if file_id:
