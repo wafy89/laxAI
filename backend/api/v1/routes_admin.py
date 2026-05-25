@@ -115,6 +115,7 @@ async def get_vector_store_info(
 
         # Get all documents (with empty query to get everything)
         all_docs = vector_store.similarity_search("", k=100)
+        all_docs = [doc for doc in all_docs if not doc.metadata.get("_init")]
 
         # Group by source file
         sources = {}
