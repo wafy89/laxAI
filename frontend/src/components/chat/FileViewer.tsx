@@ -109,10 +109,10 @@ export function FileViewer({ isOpen, onClose, fileId, fileName, pageNumber, high
       onClick={onClose}
     >
       <div
-        className="relative max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-neutral-900 border border-neutral-700 p-6 shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl bg-neutral-900 border border-neutral-700 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between mb-4 sticky top-0 bg-neutral-900 z-10 pb-2">
+        <div className="flex items-center justify-between border-b border-neutral-700 px-6 py-3 shrink-0">
           <h3 className="text-sm font-semibold text-neutral-200">{fileName}</h3>
           <div className="flex items-center gap-3">
             {isPdf && numPages && pageNumber && (
@@ -139,37 +139,39 @@ export function FileViewer({ isOpen, onClose, fileId, fileName, pageNumber, high
           </div>
         </div>
 
-        {loading && (
-          <div className="flex justify-center py-20">
-            <Spinner />
-          </div>
-        )}
+        <div className="flex-1 overflow-y-auto p-6">
+          {loading && (
+            <div className="flex justify-center py-20">
+              <Spinner />
+            </div>
+          )}
 
-        {!loading && isPdf && pdfError && (
-          <div className="py-10 text-center text-sm text-red-400">{pdfError}</div>
-        )}
+          {!loading && isPdf && pdfError && (
+            <div className="py-10 text-center text-sm text-red-400">{pdfError}</div>
+          )}
 
-        {!loading && isPdf && fileData && !pdfError && (
-          <Document
-            file={fileData}
-            onLoadSuccess={onDocumentLoadSuccess}
-            onLoadError={(err) => setPdfError(`Failed to render PDF: ${err?.message || err}`)}
-            loading={<div className="flex justify-center py-20"><Spinner /></div>}
-          >
-            <Page
-              pageNumber={pageNumber || 1}
-              renderTextLayer
-              renderAnnotationLayer
-              width={Math.min(window.innerWidth - 80, 800)}
-            />
-          </Document>
-        )}
+          {!loading && isPdf && fileData && !pdfError && (
+            <Document
+              file={fileData}
+              onLoadSuccess={onDocumentLoadSuccess}
+              onLoadError={(err) => setPdfError(`Failed to render PDF: ${err?.message || err}`)}
+              loading={<div className="flex justify-center py-20"><Spinner /></div>}
+            >
+              <Page
+                pageNumber={pageNumber || 1}
+                renderTextLayer
+                renderAnnotationLayer
+                width={Math.min(window.innerWidth - 80, 800)}
+              />
+            </Document>
+          )}
 
-        {!loading && !isPdf && (
-          <div className="max-h-[60vh] overflow-y-auto">
-            {renderTextContent()}
-          </div>
-        )}
+          {!loading && !isPdf && (
+            <div className="overflow-y-auto">
+              {renderTextContent()}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
