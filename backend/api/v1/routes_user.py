@@ -1,8 +1,12 @@
-from fastapi import APIRouter, HTTPException, Depends, status, Response
+from fastapi import APIRouter, HTTPException, Depends, status, Response, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from backend.core.auth import get_password_hash, verify_password, create_access_token, get_current_active_user
+from backend.core.auth import (
+    get_password_hash, verify_password, create_access_token, create_refresh_token,
+    decode_refresh_token, get_current_active_user, ACCESS_TOKEN_EXPIRE_MINUTES,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+)
 from backend.db.api.models import UserModel
 from backend.db.api.sqlite import get_db
 from backend.schemas.user import UserCreate, User
@@ -55,15 +59,24 @@ def login(login_data: LoginRequest, response: Response, db: Session = Depends(ge
             headers={"WWW-Authenticate": "Bearer"},
         )
     access_token = create_access_token(data={"sub": str(user.id)})
+    refresh_token = create_refresh_token(data={"sub": str(user.id)})
 
-    # Set JWT as cookie
     response.set_cookie(
         key="access_token",
         value=access_token,
         httponly=True,
-        secure=False,  # Set to True in production with HTTPS
+        secure=False,
         samesite="lax",
-        max_age=1800  # 30 minutes
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        path="/api/v1/auth/refresh",
+        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
     )
 
     return {
@@ -74,7 +87,35 @@ def login(login_data: LoginRequest, response: Response, db: Session = Depends(ge
     }
 
 
+@router.post("/refresh")
+def refresh_token(request: Request, response: Response):
+    token = request.cookies.get("refresh_token")
+    if not token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No refresh token")
+
+    payload = decode_refresh_token(token)
+    if not payload:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    new_access_token = create_access_token(data={"sub": user_id})
+    response.set_cookie(
+        key="access_token",
+        value=new_access_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )
+
+    return {"message": "Token refreshed"}
+
+
 @router.post("/logout")
 def logout(response: Response):
     response.delete_cookie(key="access_token")
+    response.delete_cookie(key="refresh_token", path="/api/v1/auth/refresh")
     return {"message": "Logout successful"}

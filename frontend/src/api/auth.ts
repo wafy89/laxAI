@@ -23,3 +23,7 @@ export async function getCurrentUser(): Promise<User | null> {
     return null;
   }
 }
+
+export async function refreshToken(): Promise<void> {
+  await api.post('/auth/refresh');
+}

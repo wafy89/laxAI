@@ -2,7 +2,7 @@
 import concurrent.futures
 import threading
 
-EMBED_TIMEOUT_SECONDS = 600
+EMBED_TIMEOUT_SECONDS = 1000
 
 from fastapi import status
 from fastapi.responses import JSONResponse
