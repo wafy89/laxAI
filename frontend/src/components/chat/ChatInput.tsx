@@ -72,11 +72,9 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
             </button>
             <button
               onClick={() => setFile(null)}
-              className="shrink-0 rounded p-0.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+              className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-red-400 hover:bg-red-600/20 transition-colors"
             >
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              Delete
             </button>
           </div>
         )}
