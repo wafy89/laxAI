@@ -34,6 +34,11 @@ def _set_tool_user_id(user_id: str) -> None:
     _current_user_id = user_id
 
 
+def _get_tool_user_id() -> str:
+    """Get the current request's user_id."""
+    return _current_user_id
+
+
 @tool()
 def get_uploaded_file_content_tool() -> str:
     """

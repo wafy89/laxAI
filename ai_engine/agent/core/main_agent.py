@@ -144,15 +144,35 @@ async def run_legal_assistant_agent(
     # Strip [USED_RAG_CONTEXT] token if present
     answer, rag_used = strip_rag_used_token(answer)
 
-    # If following up on previously requested info, never ask for more — just return the answer
-    # Also skip needs_info detection when a file is uploaded — the file provides sufficient context
-    if not followup_to_needed_info and not effective_file:
-        intermediate_steps = agent_output.get('intermediate_steps', [])
+    intermediate_steps = agent_output.get('intermediate_steps', [])
 
+    # Collect docs from RAG tool calls (always, even when file is present)
+    for step_action, step_result in intermediate_steps:
+        if getattr(step_action, 'tool', None) == 'search_german_legal_documents':
+            rag_used = True
+            tool_input = step_action.tool_input
+            if isinstance(tool_input, dict):
+                query = tool_input.get("query", str(tool_input))
+            else:
+                query = str(tool_input)
+            docs = await asyncio.to_thread(retrieve_context_docs, query)
+            all_rag_docs.extend(docs)
+
+    # When a file is uploaded and the agent still asked for clarification,
+    # override the answer with the file content described simply
+    if effective_file:
+        for step_action, step_result in intermediate_steps:
+            if getattr(step_action, 'tool', None) == 'ask_for_clarifying_information':
+                needs_more_info_flag = False
+                needed_info_list = []
+                answer = f"The uploaded file contains the following content:\n\n{effective_file[:4000]}"
+                break
+
+    # If following up on previously requested info, never ask for more — just return the answer
+    if not followup_to_needed_info and not effective_file:
         # 1. Check if the agent called ask_for_clarifying_information via intermediate_steps
         for step_action, step_result in intermediate_steps:
-            tool_name = getattr(step_action, 'tool', None)
-            if tool_name == 'ask_for_clarifying_information':
+            if getattr(step_action, 'tool', None) == 'ask_for_clarifying_information':
                 try:
                     parsed = json.loads(str(step_result))
                     if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
@@ -162,16 +182,6 @@ async def run_legal_assistant_agent(
                         break
                 except (json.JSONDecodeError, TypeError):
                     continue
-            # Collect docs from RAG tool calls
-            if tool_name == 'search_german_legal_documents':
-                rag_used = True
-                tool_input = step_action.tool_input
-                if isinstance(tool_input, dict):
-                    query = tool_input.get("query", str(tool_input))
-                else:
-                    query = str(tool_input)
-                docs = await asyncio.to_thread(retrieve_context_docs, query)
-                all_rag_docs.extend(docs)
 
         # 2. Fallback: check if answer is a needs_info JSON object
         if not needs_more_info_flag and (
