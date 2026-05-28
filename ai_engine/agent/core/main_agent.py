@@ -12,7 +12,7 @@ from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_informa
 from ai_engine.agent.tools.file_tools import _set_tool_user_id, get_uploaded_file_content_tool, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
-from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
+from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, extract_needed_info, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
 
 
 def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
@@ -147,9 +147,10 @@ async def run_legal_assistant_agent(
     intermediate_steps = agent_output.get('intermediate_steps', [])
 
     # Collect docs from RAG tool calls (always, even when file is present)
+    # Note: rag_used is determined by [USED_RAG_CONTEXT] token above, NOT by tool invocation.
+    # The LLM may call the tool and decide not to use the results — we trust its signal.
     for step_action, step_result in intermediate_steps:
         if getattr(step_action, 'tool', None) == 'search_german_legal_documents':
-            rag_used = True
             tool_input = step_action.tool_input
             if isinstance(tool_input, dict):
                 query = tool_input.get("query", str(tool_input))
@@ -167,6 +168,14 @@ async def run_legal_assistant_agent(
                 needed_info_list = []
                 answer = f"The uploaded file contains the following content:\n\n{effective_file[:4000]}"
                 break
+
+        # If the agent output [NEEDS_INFO] directly (without using the tool), handle it as clarifying questions
+        if answer.strip().startswith("[NEEDS_INFO]"):
+            questions = extract_needed_info(answer)
+            if questions:
+                needs_more_info_flag = True
+                needed_info_list = questions
+                answer = build_needs_more_info_answer()
 
     # If following up on previously requested info, never ask for more — just return the answer
     if not followup_to_needed_info and not effective_file:

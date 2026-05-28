@@ -26,16 +26,33 @@ def _fix_pdf_spacing(text: str) -> str:
     if single_char_count / len(tokens) < 0.5:
         return text
 
+    # First pass: handle spaced-out characters within a line (e.g., "E i n   S e r v i c e")
     lines = []
     for line in text.splitlines():
         line = line.strip()
         if not line:
+            lines.append("")
             continue
         parts = re.split(r"  +", line)
         reconstructed = [p.replace(" ", "") for p in parts if p.replace(" ", "").strip()]
         lines.append(" ".join(reconstructed))
 
-    return "\n".join(lines)
+    # Second pass: merge consecutive single-character lines into words
+    merged = []
+    word_chars = []
+    for line in lines:
+        if len(line) == 1 and line.isalpha():
+            word_chars.append(line)
+        else:
+            if word_chars:
+                merged.append("".join(word_chars))
+                word_chars = []
+            merged.append(line)
+    if word_chars:
+        merged.append("".join(word_chars))
+
+    result = "\n".join(merged)
+    return result.strip()
 
 
 def _extract_pdf_text(file_bytes: bytes) -> str:

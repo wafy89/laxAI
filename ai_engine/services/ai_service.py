@@ -362,6 +362,20 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
                 response_for_history = (
                     f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
                 )
+        elif response_text.strip().startswith("[NEEDS_INFO]") and effective_file:
+            # File is present but LLM still needs more info — respect its judgment
+            needs_more_info = True
+            needed_info = extract_needed_info(response_text)
+            if not needed_info:
+                normalized = normalize_response_contract(prompt, response_text)
+                if normalized.needs_more_info:
+                    needed_info = normalized.needed_info
+            needed_info = refine_needed_info_questions(prompt, needed_info)
+            final_answer = build_needs_more_info_answer()
+            if needed_info:
+                response_for_history = (
+                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                )
         elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
             final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
         elif not followup_to_needed_info and not effective_file:
