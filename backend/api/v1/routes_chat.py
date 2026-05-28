@@ -13,12 +13,14 @@ from ai_engine.services.session_service import (
     delete_session,
     ensure_default_session,
     auto_title_session,
+    touch_session,
 )
 from backend.core.auth import get_current_active_user
 from backend.db.api.models import UserModel
 from backend.schemas.ai import AIRequest, AIResponse
 from backend.schemas.chat import (
     ChatHistory,
+    ChatMessage,
     ChatSessionResponse,
     CreateSessionRequest,
     UpdateSessionRequest,
@@ -110,41 +112,46 @@ async def remove_chat_session(
 # ── Chat Endpoints ────────────────────────────────────────────────────────
 
 
-@router.post("/", response_model=AIResponse)
-async def chat_with_ai(
-        request: Request,
-        background_tasks: BackgroundTasks,
-        prompt: str | None = Form(default=None),
-        file: UploadFile | None = File(default=None),
-        session_id: str | None = Form(default=None),
-        current_user: UserModel = Depends(get_current_active_user),
-):
-    """Chat endpoint with per-session message history (JWT protected)."""
+async def _resolve_session(session_id: str | None, user_id: str) -> str:
+    """Validate or create a session, return the session_id."""
+    if session_id:
+        _validate_session_access(session_id, user_id)
+        return session_id
+    session = ensure_default_session(user_id)
+    return session.id
 
+
+async def _handle_chat_request(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    prompt: str | None,
+    file: UploadFile | None,
+    session_id: str | None,
+    current_user: UserModel,
+    chat_mode: str,
+) -> AIResponse:
+    """Common chat handler for both legacy and agentic modes."""
     if not is_ai_configured():
         raise HTTPException(status_code=500, detail="OpenAI API key not configured")
 
     prompt_text = await _extract_prompt_from_request(request, prompt)
     user_id = str(current_user.id)
-
-    # Resolve session: use provided, or get/create default
-    if session_id:
-        _validate_session_access(session_id, user_id)
-    else:
-        session = ensure_default_session(user_id)
-        session_id = session.id
+    resolved_session_id = await _resolve_session(session_id, user_id)
 
     try:
         file_context = ""
         if file is not None:
             file_context = await extract_and_validate_chat_file(file)
 
-        response_payload = await process_chat(
+        process_fn = process_chat_agentic if chat_mode == "agentic" else process_chat
+        response_payload = await process_fn(
             user_id=user_id,
-            session_id=session_id,
+            session_id=resolved_session_id,
             prompt=prompt_text,
-            file_context=file_context
+            file_context=file_context,
         )
+
+        touch_session(resolved_session_id)
 
         background_tasks.add_task(
             update_summary_from_exchange,
@@ -155,7 +162,7 @@ async def chat_with_ai(
 
         background_tasks.add_task(
             auto_title_session,
-            session_id,
+            resolved_session_id,
             prompt_text,
         )
 
@@ -163,6 +170,19 @@ async def chat_with_ai(
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI processing error: {str(e)}")
+
+
+@router.post("/", response_model=AIResponse)
+async def chat_with_ai(
+        request: Request,
+        background_tasks: BackgroundTasks,
+        prompt: str | None = Form(default=None),
+        file: UploadFile | None = File(default=None),
+        session_id: str | None = Form(default=None),
+        current_user: UserModel = Depends(get_current_active_user),
+):
+    """Legacy chat endpoint with per-session message history (JWT protected)."""
+    return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "legacy")
 
 
 @router.post("/agentic", response_model=AIResponse)
@@ -175,48 +195,7 @@ async def chat_with_ai_agentic(
         current_user: UserModel = Depends(get_current_active_user),
 ):
     """Agentic chat endpoint with per-session persistence (JWT protected)."""
-
-    if not is_ai_configured():
-        raise HTTPException(status_code=500, detail="OpenAI API key not configured")
-
-    prompt_text = await _extract_prompt_from_request(request, prompt)
-    user_id = str(current_user.id)
-
-    if session_id:
-        _validate_session_access(session_id, user_id)
-    else:
-        session = ensure_default_session(user_id)
-        session_id = session.id
-
-    try:
-        file_context = ""
-        if file is not None:
-            file_context = await extract_and_validate_chat_file(file)
-
-        response_payload = await process_chat_agentic(
-            user_id=user_id,
-            session_id=session_id,
-            prompt=prompt_text,
-            file_context=file_context
-        )
-
-        background_tasks.add_task(
-            update_summary_from_exchange,
-            user_id=user_id,
-            user_prompt=prompt_text,
-            ai_response=response_payload["answer"],
-        )
-
-        background_tasks.add_task(
-            auto_title_session,
-            session_id,
-            prompt_text,
-        )
-
-        return AIResponse(**response_payload)
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI processing error: {str(e)}")
+    return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "agentic")
 
 
 @router.get("/history", response_model=ChatHistory)
@@ -230,7 +209,7 @@ async def get_chat_history(
 
     try:
         messages = get_user_chat_history(session_id, user_id)
-        return ChatHistory(messages=messages)
+        return ChatHistory(messages=[ChatMessage(**m) for m in messages])
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error retrieving chat history: {str(e)}")

@@ -44,7 +44,7 @@ Assistant: {ai_response}
 Output ONLY the updated summary (no introductions, no labels, no JSON wrapper):"""
 
 
-async def update_summary_from_exchange(
+def update_summary_from_exchange(
     user_id: str,
     user_prompt: str,
     ai_response: str,
@@ -57,7 +57,7 @@ async def update_summary_from_exchange(
         summary_model = get_or_create_summary(user_id)
         existing = summary_model.summary or ""
 
-        result = await _extractor_llm.ainvoke([
+        result = _extractor_llm.invoke([
             HumanMessage(
                 content=_EXTRACTION_PROMPT.format(
                     existing_summary=existing,

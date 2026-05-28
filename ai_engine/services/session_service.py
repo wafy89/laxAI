@@ -76,6 +76,20 @@ def touch_session(session_id: str) -> None:
 
 def delete_session(session_id: str) -> bool:
     """Delete a session and its chat history."""
+    from langchain_community.chat_message_histories import SQLChatMessageHistory
+    from ai_engine.db.sqlite import engine as _engine
+
+    # Delete LangChain-managed chat history
+    try:
+        history = SQLChatMessageHistory(
+            session_id=session_id,
+            connection=_engine,
+            table_name="chat_history"
+        )
+        history.clear()
+    except Exception:
+        pass
+
     with SessionLocal() as db:
         session = (
             db.query(ChatSessionModel)

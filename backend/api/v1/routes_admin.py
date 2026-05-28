@@ -9,7 +9,7 @@ from backend.db.api.models import UserModel, UploadedFileModel
 from backend.db.api.sqlite import get_db
 from backend.services.embedding_service import existing_record_response, embed_in_background, delete_vector_embeddings
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(tags=["admin"])
 
 # Create uploads directory if it doesn't exist
 UPLOAD_DIR = os.path.abspath("uploads")

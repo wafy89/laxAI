@@ -1,201 +1,106 @@
 # AI Chat API
 
-A FastAPI-based AI chat application with **horizontal separation** architecture - splitting the API layer (`backend/`) from the AI engine (`ai_engine/`) with separate databases.
+FastAPI-based AI legal-assistant chat app with a two-layer architecture and separate SQLite databases.
 
-## Architecture Overview
+## Architecture
 
 ```
 project/
-│
-├── backend/              # API Layer (HTTP, Auth, Users)
-│   ├── api/
-│   │   ├── v1/
-│   │   │   ├── routes_chat.py      # Chat endpoints
-│   │   │   ├── routes_admin.py     # Auth/admin endpoints
-│   │   │   └── health.py           # Health check
-│   │   └── dependencies.py
+├── main.py                     # Entry point: FastAPI app, CORS, routers, DB init
+├── backend/                    # API & Auth layer (api.db)
+│   ├── api/v1/
+│   │   ├── routes_chat.py      # Chat endpoints (legacy + agentic)
+│   │   ├── routes_user.py      # Register, login, logout, refresh
+│   │   ├── routes_admin.py     # Upload/delete/reembed files, vector store info
+│   │   ├── routes_files.py     # File download by ID
+│   │   └── health.py           # Health check
 │   ├── core/
-│   │   ├── auth.py                 # JWT authentication
-│   │   ├── config.py               # Configuration
-│   │   ├── logging_config.py       # Logging setup
-│   │   └── security.py             # Security utilities
-│   ├── db/
-│   │   └── api/                    # API Database (users, auth)
-│   │       ├── sqlite.py           # Connection: api.db
-│   │       ├── models.py           # UserModel
-│   │       └── migrations/
+│   │   └── auth.py             # JWT (HS256, 30min), bcrypt, role deps
+│   ├── db/api/
+│   │   ├── sqlite.py           # Engine & session: api.db
+│   │   └── models.py           # UserModel, UploadedFileModel
 │   ├── schemas/
-│   │   ├── user.py, chat.py, ai.py, rag.py, common.py
+│   │   ├── user.py, chat.py, ai.py
 │   └── services/
-│       └── admin_service.py
-│
-├── ai_engine/            # AI Layer (LLM, Chains, History)
-│   ├── models/           # LLM configurations
-│   ├── chains/           # LangChain chains
-│   ├── prompts/          # Prompt templates
-│   ├── tools/            # Agent tools
-│   ├── history/          # Chat history backends
-│   ├── db/               # AI Database (chat history)
-│   │   ├── sqlite.py     # Connection: ai.db
-│   │   ├── models.py     # ConversationSummaryModel
-│   │   └── migrations/
-│   └── services/         # AI services
-│       ├── ai_service.py, chat_history_service.py,
-│       ├── summarization_service.py, token_counter.py,
-│       └── rag_service.py
-│
-├── tests/                # Test files
-├── main.py               # Application entry point
+│       └── embedding_service.py # Background FAISS embedding + deletion
+├── ai_engine/                  # AI Logic layer (ai.db)
+│   ├── agent/
+│   │   ├── core/main_agent.py         # Agent executor + run_legal_assistant_agent
+│   │   └── tools/                      # LangChain tools
+│   │       ├── rag_tools.py            # search_german_legal_documents
+│   │       ├── file_tools.py           # get_uploaded_file_content_tool
+│   │       └── clarification_tools.py  # ask_for_clarifying_information
+│   ├── services/
+│   │   ├── ai_service.py              # Legacy chat orchestration
+│   │   ├── agentic_ai_service.py      # Agentic chat orchestration
+│   │   ├── chat_history_service.py    # LangChain SQLChatMessageHistory wrapper
+│   │   ├── session_service.py         # Chat session CRUD
+│   │   ├── summarization_service.py   # Conversation summary CRUD
+│   │   ├── legal_info_extractor.py    # Background legal-fact extraction
+│   │   ├── rag_service.py             # PDF/txt processing, German law splitting
+│   │   ├── file_context_service.py    # Chat file upload validation + extraction
+│   │   └── langfuse_service.py        # Langfuse tracing (4.x)
+│   ├── prompts/
+│   │   ├── prompt_builder.py          # Legacy prompt assembly
+│   │   └── agent_prompts/agent_system_prompt.py  # Static agent prompt
+│   ├── db/
+│   │   ├── sqlite.py                  # Engine + @retry_on_lock: ai.db
+│   │   ├── models.py                  # ChatSessionModel, ConversationSummaryModel
+│   │   └── vector_store.py            # FAISS store factory (bge-m3 via Ollama)
+├── faiss_index/               # FAISS vector store (gitignored)
+├── uploads/                   # Uploaded files (gitignored)
+├── AGENTS.md                  # Operating guidelines for AI agents
 └── requirements.txt
 ```
 
-## Why Split Architecture?
+## Why Two Databases?
 
-### Backend (`backend/`)
-- **API Database** (`api.db`): Users, authentication, sessions
-- Small, critical data requiring backups
-- Long-term retention required
+| | api.db | ai.db |
+|---|---|---|
+| **Contents** | users, uploaded_files | chat_history, sessions, summaries |
+| **Size** | Small, stable | Can grow large |
+| **Backup** | Critical | Ephemeral, purgeable |
+| **Layer** | backend/ | ai_engine/ |
 
-### AI Engine (`ai_engine/`)
-- **AI Database** (`ai.db`): Chat history, conversation summaries, RAG documents
-- Can grow very large (chat histories accumulate)
-- Different retention policies (can purge old chats)
-- Isolated from auth system for performance
-
-### Benefits
-- **Independent scaling**: Heavy chat queries don't slow auth lookups
-- **Different backup strategies**: Users must be backed up; chat history can be ephemeral
-- **Team separation**: Backend and AI teams can work independently
-- **Microservice-ready**: Easy to extract `ai_engine` as separate service later
-
-## Project Structure
-
-```
-project/
-│
-├── app/
-│   ├── api/
-│   │   ├── v1/
-│   │   │   ├── routes_chat.py      # Chat endpoints
-│   │   │   ├── routes_admin.py     # Admin/auth endpoints
-│   │   │   └── health.py           # Health check endpoints
-│   │   └── dependencies.py         # FastAPI dependencies
-│   │
-│   ├── core/
-│   │   ├── auth.py                 # JWT authentication logic
-│   │   ├── config.py               # Application configuration
-│   │   ├── logging_config.py       # Logging setup
-│   │   └── security.py             # Security utilities
-│   │
-│   ├── llm/                        # LangChain LLM components
-│   │   ├── models/
-│   │   │   └── chat_models.py      # LLM model configurations
-│   │   ├── prompts/
-│   │   │   ├── chat_prompt.py      # Chat prompt templates
-│   │   │   └── rag_prompt.py       # RAG prompt templates
-│   │   ├── chains/
-│   │   │   ├── chat_chain.py       # Chat chain implementations
-│   │   │   ├── rag_chain.py        # RAG chain implementations
-│   │   │   └── agent_chain.py      # Agent chain implementations
-│   │   ├── tools/
-│   │   │   ├── search_tool.py      # Web search tool
-│   │   │   └── db_tool.py          # Database query tool
-│   │   └── history/
-│   │       ├── sqlite_history.py   # SQLite chat history
-│   │       └── redis_history.py    # Redis chat history
-│   │
-│   ├── db/                         # Database layer
-│   │   ├── sqlite.py               # SQLite connection & session
-│   │   ├── models.py               # SQLAlchemy models
-│   │   ├── conversation_summary.py # Conversation summary model
-│   │   └── migrations/             # Database migrations
-│   │
-│   ├── services/
-│   │   ├── ai_service.py           # Main AI chat service
-│   │   ├── chat_history_service.py # Chat history management
-│   │   ├── summarization_service.py# Conversation summarization
-│   │   ├── token_counter.py        # Token counting utilities
-│   │   ├── rag_service.py          # RAG service
-│   │   └── admin_service.py        # Admin service
-│   │
-│   ├── schemas/
-│   │   ├── chat.py                 # Chat schemas
-│   │   ├── ai.py                   # AI request/response schemas
-│   │   ├── user.py                 # User schemas
-│   │   ├── rag.py                  # RAG schemas
-│   │   └── common.py               # Common schemas
-│   │
-│   ├── main.py                     # FastAPI application factory
-│   └── __init__.py
-│
-├── tests/
-│   ├── test_chat.py                # Chat tests
-│   ├── test_rag.py                 # RAG tests
-│   └── test_api.py                 # API tests
-│
-├── requirements.txt                # Dependencies
-└── README.md                       # This file
-```
-
-## Features
-
-- **AI Chat**: Chat with OpenAI GPT models with persistent message history
-- **Context Management**: Intelligent summarization to manage token costs
-- **RAG Support**: Retrieval-Augmented Generation for document-based Q&A
-- **Agent Chains**: Tool-using AI agents for complex tasks
-- **JWT Authentication**: Secure user authentication with cookies
-- **SQLite Database**: User and chat history persistence
+Keeps auth fast and independent of chat history.
 
 ## Setup
 
-1. Create a virtual environment:
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-```
-
-2. Install dependencies:
-```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-3. Create a `.env` file:
-```
-OPENAI_API_KEY=your_openai_api_key
-SECRET_KEY=your_secret_key_for_jwt
-DATABASE_URL=sqlite:///./app.db
-```
-
-4. Run the application:
-```bash
+cp .env.example .env   # fill OPENAI_API_KEY and SECRET_KEY
 uvicorn main:app --reload
 ```
 
-## API Endpoints
+## Env Vars
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPENAI_API_KEY` | — | OpenAI API key (required) |
+| `SECRET_KEY` | — | JWT signing key (required) |
+| `API_DATABASE_URL` | `sqlite:///./api.db` | API database |
+| `AI_DATABASE_URL` | `sqlite:///./ai.db` | AI database |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama for bge-m3 embeddings |
 
-- `GET /` - Welcome message
-- `GET /docs` - Swagger UI documentation
-- `GET /health` - Health check
-- `POST /api/v1/auth/register` - User registration
-- `POST /api/v1/auth/login` - User login
-- `POST /api/v1/auth/logout` - User logout
-- `POST /api/v1/chat/chat` - Chat with AI (authenticated)
-- `GET /api/v1/chat/history` - Get chat history (authenticated)
+## API
 
-## Testing
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | / | — | Welcome |
+| GET | /docs | — | Swagger UI |
+| GET | /health | — | Health check |
+| POST | /api/v1/auth/register | — | Register |
+| POST | /api/v1/auth/login | — | Login → JWT cookie |
+| POST | /api/v1/auth/logout | — | Clear JWT cookie |
+| POST | /api/v1/chat/ | JWT | Legacy chat |
+| POST | /api/v1/chat/agentic | JWT | Agent-based chat |
+| GET | /api/v1/chat/history | JWT | Chat history |
+| GET | /api/v1/chat/health | — | AI configured? |
+| POST | /api/v1/admin/upload | Admin | Upload + embed in FAISS |
+| GET | /api/v1/admin/vector-store-info | Admin | Debug vector store |
 
-Run tests with pytest:
-```bash
-pytest tests/
-```
+## Requirements
 
-## Environment Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `OPENAI_API_KEY` | OpenAI API key | Required |
-| `SECRET_KEY` | JWT secret key | Required |
-| `DATABASE_URL` | Database connection string | `sqlite:///./app.db` |
-| `OPENAI_MODEL` | OpenAI model to use | `gpt-4o-mini` |
-| `DEBUG` | Enable debug mode | `false` |
-# AI-Project
+- Python 3.10+
+- Ollama with `bge-m3` model for FAISS embeddings
+- OpenAI API key with GPT-4o-mini access
