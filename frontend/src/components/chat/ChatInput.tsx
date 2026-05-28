@@ -10,9 +10,10 @@ interface ChatInputProps {
   onModeChange: (mode: 'legacy' | 'agentic') => void;
   needsInfo: string[] | null;
   onOpenNeedsDialog?: () => void;
+  onViewFile?: (file: File) => void;
 }
 
-export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOpenNeedsDialog }: ChatInputProps) {
+export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOpenNeedsDialog, onViewFile }: ChatInputProps) {
   const [prompt, setPrompt] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -64,8 +65,14 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
               {file.name}
             </span>
             <button
+              onClick={() => file && onViewFile?.(file)}
+              className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-accent-400 hover:bg-accent-600/20 transition-colors"
+            >
+              View
+            </button>
+            <button
               onClick={() => setFile(null)}
-              className="ml-auto shrink-0 rounded p-0.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+              className="shrink-0 rounded p-0.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

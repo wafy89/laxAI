@@ -145,7 +145,8 @@ async def run_legal_assistant_agent(
     answer, rag_used = strip_rag_used_token(answer)
 
     # If following up on previously requested info, never ask for more — just return the answer
-    if not followup_to_needed_info:
+    # Also skip needs_info detection when a file is uploaded — the file provides sufficient context
+    if not followup_to_needed_info and not effective_file:
         intermediate_steps = agent_output.get('intermediate_steps', [])
 
         # 1. Check if the agent called ask_for_clarifying_information via intermediate_steps

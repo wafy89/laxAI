@@ -349,7 +349,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         final_answer = response_text
         response_for_history = response_text
 
-        if response_text.strip().startswith("[NEEDS_INFO]") and not followup_to_needed_info:
+        if response_text.strip().startswith("[NEEDS_INFO]") and not followup_to_needed_info and not effective_file:
             needs_more_info = True
             needed_info = extract_needed_info(response_text)
             if not needed_info:
@@ -364,7 +364,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
                 )
         elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
             final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
-        elif not followup_to_needed_info:
+        elif not followup_to_needed_info and not effective_file:
             json_items = try_parse_needs_info_json(response_text)
             if json_items is not None:
                 needs_more_info = True

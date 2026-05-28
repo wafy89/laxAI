@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
+import { Document, Page, pdfjs } from 'react-pdf';
+import 'react-pdf/dist/Page/TextLayer.css';
+import 'react-pdf/dist/Page/AnnotationLayer.css';
 import { ChatMessage } from '../components/chat/ChatMessage';
 import { ChatInput } from '../components/chat/ChatInput';
 import { NeedsInfoDialog } from '../components/chat/NeedsInfoDialog';
@@ -9,6 +12,11 @@ import { Spinner } from '../components/ui/Spinner';
 import { Badge } from '../components/ui/Badge';
 import * as chatApi from '../api/chat';
 import type { ChatResponse, ChatHistoryMessage, ChatSession } from '../types';
+
+pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url,
+).toString();
 
 type Message = {
   id: string;
@@ -38,6 +46,11 @@ export function Chat() {
     highlightText: string;
   } | null>(null);
 
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const [previewNumPages, setPreviewNumPages] = useState<number | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewText, setPreviewText] = useState<string | null>(null);
+
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -45,6 +58,22 @@ export function Chat() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const prevSessionRef = useRef(sessionId);
+
+  const isPreviewPdf = previewFile?.name?.toLowerCase().endsWith('.pdf') ?? false;
+
+  useEffect(() => {
+    if (!previewFile) return;
+    setPreviewNumPages(null);
+    setPreviewError(null);
+    setPreviewText(null);
+    if (!isPreviewPdf) {
+      previewFile.text().then(setPreviewText);
+    }
+  }, [previewFile, isPreviewPdf]);
+
+  const onPreviewDocumentLoad = useCallback(({ numPages: n }: { numPages: number }) => {
+    setPreviewNumPages(n);
+  }, []);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -470,6 +499,7 @@ export function Chat() {
         onModeChange={setMode}
         needsInfo={needsInfo}
         onOpenNeedsDialog={() => setNeedsDialogOpen(true)}
+        onViewFile={setPreviewFile}
       />
 
       <NeedsInfoDialog
@@ -488,6 +518,68 @@ export function Chat() {
           pageNumber={viewerFile.pageNumber}
           highlightText={viewerFile.highlightText}
         />
+      )}
+
+      {previewFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setPreviewFile(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl bg-neutral-900 border border-neutral-700 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-neutral-700 px-6 py-3 shrink-0">
+              <h3 className="text-sm font-semibold text-neutral-200">{previewFile.name}</h3>
+              <div className="flex items-center gap-3">
+                {isPreviewPdf && previewNumPages && (
+                  <span className="text-xs text-neutral-500">1 of {previewNumPages}</span>
+                )}
+                <button
+                  onClick={() => setPreviewFile(null)}
+                  className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6">
+              {isPreviewPdf ? (
+                <>
+                  {previewError && (
+                    <div className="py-10 text-center text-sm text-red-400">{previewError}</div>
+                  )}
+                  {!previewError && (
+                    <Document
+                      file={previewFile}
+                      onLoadSuccess={onPreviewDocumentLoad}
+                      onLoadError={(err) => setPreviewError(`Failed to render PDF: ${err?.message || err}`)}
+                      loading={<div className="flex justify-center py-20"><Spinner /></div>}
+                    >
+                      {Array.from({ length: previewNumPages || 0 }, (_, i) => (
+                        <div key={i + 1} className="mb-4 last:mb-0 flex justify-center">
+                          <Page
+                            pageNumber={i + 1}
+                            renderTextLayer
+                            renderAnnotationLayer
+                            width={Math.min(window.innerWidth - 80, 800)}
+                          />
+                        </div>
+                      ))}
+                    </Document>
+                  )}
+                </>
+              ) : (
+                <pre className="whitespace-pre-wrap text-sm text-neutral-300 leading-relaxed font-sans">
+                  {previewText || 'Loading...'}
+                </pre>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
