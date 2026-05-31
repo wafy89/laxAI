@@ -66,13 +66,15 @@ Key quirks:
 3. LLM → post-process `[NEEDS_INFO]` / `[USED_RAG_CONTEXT]` tokens
 
 ### Agentic (`POST /api/v1/chat/agentic`)
-1. Tools: `search_german_legal_documents`, `get_uploaded_file_content_tool`, `ask_for_clarifying_information`
-2. File persists in `_session_files[user_id]` across follow-ups; tool short-circuits `ask_for_clarifying_information`
+1. Tools: `search_german_legal_documents`, `ask_for_clarifying_information`
+2. File content injected as SystemMessage (only on fresh uploads via `is_fresh_upload` flag, not from history)
+3. Needs-info detection priority: tool call → `[NEEDS_INFO]` token → JSON object → normalizer fallback
+4. `ask_for_clarifying_information` short-circuits when file is present
 
 ## Behavioral Rules
 - **Needs info**: Legacy emits `[NEEDS_INFO]` + JSON; agentic calls clarification tool. Follow-up mode bypasses intake gate, strips `[NEEDS_INFO]`
 - **Citations**: LLM outputs `[USED_RAG_CONTEXT]` iff RAG was used. Post-processing: token present → keep citations; absent → clear. `rag_used` determined by token, NOT tool invocation
-- **File upload**: Intake gate skipped. Legacy: prepended as `[Uploaded File Content]`. Agentic: injected as SystemMessage with priority instruction
+- **File upload**: Intake gate skipped. Legacy: prepended as `[Uploaded File Content]`. Agentic: injected as SystemMessage with priority instruction (only on fresh upload, not from history)
 - **Current question priority**: All prompts start with "Your primary focus is the user's most recent question..."
 - **Background extractor**: `update_summary_from_exchange` runs post-response, newer facts override older
 
