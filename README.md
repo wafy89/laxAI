@@ -69,14 +69,14 @@ Keeps auth fast and independent of chat history.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill OPENAI_API_KEY and SECRET_KEY
+cp .env.example .env   # fill GROQ_API_KEY and SECRET_KEY
 uvicorn main:app --reload
 ```
 
 ## Env Vars
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `OPENAI_API_KEY` | — | OpenAI API key (required) |
+| `GROQ_API_KEY` | — | Groq API key (free at console.groq.com, required) |
 | `SECRET_KEY` | — | JWT signing key (required) |
 | `API_DATABASE_URL` | `sqlite:///./api.db` | API database |
 | `AI_DATABASE_URL` | `sqlite:///./ai.db` | AI database |

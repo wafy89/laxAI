@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from langchain_core.messages import AIMessage
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 from ai_engine.prompts.prompt_builder import (
@@ -32,21 +32,25 @@ from ai_engine.services.langfuse_service import (
 from ai_engine.services.summarization_service import get_or_create_summary
 
 # Main LLM for responses
-llm = ChatOpenAI(
-    model="gpt-4o-mini",
+llm = ChatGroq(
+    model="llama-3.3-70b-versatile",
     temperature=0.7,
-    api_key=os.getenv("OPENAI_API_KEY")
+    api_key=os.getenv("GROQ_API_KEY"),
 )
 
-# Deterministic parser for response contract normalization.
-normalizer_llm = ChatOpenAI(
-    model="gpt-4o-mini",
-    temperature=0,
-    api_key=os.getenv("OPENAI_API_KEY")
-)
+# Invokes LLM and parses JSON response into a Pydantic model.
+# Uses Groq's JSON mode for reliable structured output.
+def _invoke_parse_json(prompts, schema_cls):
+    try:
+        result = llm.invoke(prompts, response_format={"type": "json_object"})
+        raw = result.content if hasattr(result, 'content') else str(result)
+        parsed = json.loads(raw)
+        return schema_cls(**parsed)
+    except Exception:
+        return schema_cls()
 
 # Constants
-MAX_RECENT_MESSAGES = 4
+MAX_RECENT_MESSAGES = 6
 MAX_CITATION_CHARS = 1700
 
 
@@ -61,7 +65,12 @@ class NeededInfoRefinement(BaseModel):
 
 def extract_needed_info(response_text: str) -> list[str]:
     """Extract needed-info items from a [NEEDS_INFO] model response."""
-    body = response_text.replace("[NEEDS_INFO]", "", 1).strip()
+    # Find the [NEEDS_INFO] marker and take everything after it
+    marker = "[NEEDS_INFO]"
+    idx = response_text.find(marker)
+    if idx == -1:
+        return []
+    body = response_text[idx + len(marker):].strip()
     if not body:
         return []
 
@@ -144,20 +153,16 @@ def normalize_response_contract(user_prompt: str, assistant_response: str) -> Ne
     - Detect if response is asking for more user info before final answer.
     - Extract only the list of needed questions.
     """
-    try:
-        parser = normalizer_llm.with_structured_output(NeedsInfoNormalization)
-        result = parser.invoke(build_normalize_context(user_prompt, assistant_response))
-        if not isinstance(result, NeedsInfoNormalization):
-            return NeedsInfoNormalization()
-        normalized_questions = _dedupe_items([
-            q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
-        ])
-        if result.needs_more_info and normalized_questions:
-            return NeedsInfoNormalization(needs_more_info=True, needed_info=normalized_questions)
-        return NeedsInfoNormalization()
-    except Exception as parse_error:
-        print(f"Response normalization failed: {parse_error}")
-        return NeedsInfoNormalization()
+    result = _invoke_parse_json(
+        build_normalize_context(user_prompt, assistant_response),
+        NeedsInfoNormalization,
+    )
+    normalized_questions = _dedupe_items([
+        q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
+    ])
+    if result.needs_more_info and normalized_questions:
+        return NeedsInfoNormalization(needs_more_info=True, needed_info=normalized_questions)
+    return NeedsInfoNormalization()
 
 
 def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> list[str]:
@@ -168,19 +173,14 @@ def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> li
     if not needed_info:
         return []
 
-    try:
-        parser = normalizer_llm.with_structured_output(NeededInfoRefinement)
-        result = parser.invoke(build_refine_context(user_prompt, needed_info))
-        if not isinstance(result, NeededInfoRefinement):
-            return needed_info
-
-        refined = _dedupe_items([
-            q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
-        ])
-        return refined if refined else needed_info
-    except Exception as refine_error:
-        print(f"Needed-info refinement failed: {refine_error}")
-        return needed_info
+    result = _invoke_parse_json(
+        build_refine_context(user_prompt, needed_info),
+        NeededInfoRefinement,
+    )
+    refined = _dedupe_items([
+        q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
+    ])
+    return refined if refined else needed_info
 
 
 def precheck_needed_info_intake(
@@ -195,21 +195,16 @@ def precheck_needed_info_intake(
     if followup_to_needed_info:
         return NeedsInfoNormalization()
 
-    try:
-        parser = normalizer_llm.with_structured_output(NeedsInfoNormalization)
-        result = parser.invoke(build_intake_gate_context(user_prompt, stored_summary))
-        if not isinstance(result, NeedsInfoNormalization):
-            return NeedsInfoNormalization()
-
-        normalized_questions = _dedupe_items([
-            q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
-        ])
-        if result.needs_more_info and normalized_questions:
-            return NeedsInfoNormalization(needs_more_info=True, needed_info=normalized_questions)
-        return NeedsInfoNormalization()
-    except Exception as intake_error:
-        print(f"Intake precheck failed: {intake_error}")
-        return NeedsInfoNormalization()
+    result = _invoke_parse_json(
+        build_intake_gate_context(user_prompt, stored_summary),
+        NeedsInfoNormalization,
+    )
+    normalized_questions = _dedupe_items([
+        q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
+    ])
+    if result.needs_more_info and normalized_questions:
+        return NeedsInfoNormalization(needs_more_info=True, needed_info=normalized_questions)
+    return NeedsInfoNormalization()
 
 
 async def build_context_messages(session_id: str) -> list:
@@ -433,7 +428,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
 
 def is_ai_configured() -> bool:
     """Check if AI service is properly configured"""
-    return bool(os.getenv("OPENAI_API_KEY"))
+    return bool(os.getenv("GROQ_API_KEY"))
 
 
 def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:

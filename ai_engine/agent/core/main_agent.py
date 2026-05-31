@@ -6,25 +6,26 @@ from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain_core.messages import BaseMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.tools import BaseTool
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 
-from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_information
-from ai_engine.agent.tools.file_tools import _set_tool_user_id, get_uploaded_file_content_tool, set_uploaded_file_content
+# clarification_tools not used — the LLM outputs [NEEDS_INFO] directly
+# get_uploaded_file_content_tool not used — file content is injected as SystemMessage
+from ai_engine.agent.tools.file_tools import _set_tool_user_id, set_uploaded_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
 from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, extract_needed_info, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
 
 
-def create_legal_assistant_agent(llm: ChatOpenAI) -> AgentExecutor:
+def create_legal_assistant_agent(llm: ChatGroq) -> AgentExecutor:
     """
     Creates and returns a LangChain AgentExecutor for the legal assistant.
     The uploaded file tool state is managed externally and is updated per request.
     """
     # 1. Define tools.
+    # ask_for_clarifying_information: not a tool — the LLM outputs [NEEDS_INFO] directly.
+    # get_uploaded_file_content_tool: not used — file content is injected as SystemMessage.
     tools: List[BaseTool] = [
         search_german_legal_documents,
-        get_uploaded_file_content_tool,
-        ask_for_clarifying_information,
     ]
 
     # 2. Build prompt and create tool-calling agent.
@@ -59,7 +60,8 @@ async def run_legal_assistant_agent(
         file_context: str = "",
         followup_to_needed_info: bool = False,
         needed_info_from_prev: Optional[List[str]] = None,
-        invoke_config: Optional[Dict[str, Any]] = None
+        invoke_config: Optional[Dict[str, Any]] = None,
+        is_fresh_upload: bool = False,
 ) -> Tuple[str, List[Dict[str, Any]], bool, List[str], bool]:
     """
     Runs the legal assistant agent with the given inputs and returns its processed output.
@@ -85,8 +87,9 @@ async def run_legal_assistant_agent(
     if stored_summary:
         full_agent_history_for_input.append(SystemMessage(content=f"Previous conversation summary: {stored_summary}"))
 
-    # Add the file context as a SystemMessage with strong priority instruction
-    if effective_file:
+    # Add file context as SystemMessage only for fresh uploads (recovered files
+    # from history are already visible in the chat history messages).
+    if effective_file and is_fresh_upload:
         full_agent_history_for_input.append(SystemMessage(
             content=(
                 "A FILE HAS BEEN UPLOADED. You MUST read and analyze its content FIRST before doing anything else.\n"
@@ -106,8 +109,7 @@ async def run_legal_assistant_agent(
             f"The user is following up on a request for more information. "
             f"Previously requested details: {', '.join(needed_info_from_prev)}. "
             "You MUST provide a complete final answer now. "
-            "Do NOT use the 'ask_for_clarifying_information' tool. "
-            "Do NOT ask any follow-up questions. "
+            "Do NOT ask any follow-up questions or output [NEEDS_INFO]. "
             "If any detail is still missing, make reasonable assumptions and answer based on available context."
         )
         full_agent_history_for_input.append(SystemMessage(content=followup_instruction))
@@ -135,6 +137,9 @@ async def run_legal_assistant_agent(
 
     agent_output = await agent_executor.ainvoke(agent_input_dict, config=invoke_config)
 
+    if agent_output is None:
+        raise ValueError("Agent returned None — unexpected response from LLM provider")
+
     answer = agent_output.get('output', '').strip()
     all_rag_docs: List[Any] = []
     needs_more_info_flag = False
@@ -156,65 +161,43 @@ async def run_legal_assistant_agent(
                 query = tool_input.get("query", str(tool_input))
             else:
                 query = str(tool_input)
-            docs = await asyncio.to_thread(retrieve_context_docs, query)
-            all_rag_docs.extend(docs)
-
-    # When a file is uploaded and the agent still asked for clarification,
-    # override the answer with the file content described simply
-    if effective_file:
-        for step_action, step_result in intermediate_steps:
-            if getattr(step_action, 'tool', None) == 'ask_for_clarifying_information':
-                needs_more_info_flag = False
-                needed_info_list = []
-                answer = f"The uploaded file contains the following content:\n\n{effective_file[:4000]}"
-                break
-
-        # If the agent output [NEEDS_INFO] directly (without using the tool), handle it as clarifying questions
-        if answer.strip().startswith("[NEEDS_INFO]"):
-            questions = extract_needed_info(answer)
-            if questions:
-                needs_more_info_flag = True
-                needed_info_list = questions
-                answer = build_needs_more_info_answer()
-
-    # If following up on previously requested info, never ask for more — just return the answer
-    if not followup_to_needed_info and not effective_file:
-        # 1. Check if the agent called ask_for_clarifying_information via intermediate_steps
-        for step_action, step_result in intermediate_steps:
-            if getattr(step_action, 'tool', None) == 'ask_for_clarifying_information':
-                try:
-                    parsed = json.loads(str(step_result))
-                    if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
-                        needs_more_info_flag = True
-                        needed_info_list = parsed.get("needed_info", [])
-                        answer = build_needs_more_info_answer()
-                        break
-                except (json.JSONDecodeError, TypeError):
-                    continue
-
-        # 2. Fallback: check if answer is a needs_info JSON object
-        if not needs_more_info_flag and (
-            answer.startswith('{') or '"needs_more_info"' in answer
-        ):
             try:
-                parsed = json.loads(answer)
-                if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
-                    needs_more_info_flag = True
-                    needed_info_list = parsed.get("needed_info", parsed.get("questions", []))
-                    answer = build_needs_more_info_answer()
-            except json.JSONDecodeError:
-                pass
-
-        # 3. Fallback: detect inline questions in agent's natural language answer
-        if not needs_more_info_flag:
-            try:
-                normalized = normalize_response_contract(user_prompt, answer)
-                if normalized.needs_more_info and normalized.needed_info:
-                    needs_more_info_flag = True
-                    needed_info_list = normalized.needed_info
-                    answer = build_needs_more_info_answer()
+                docs = await asyncio.to_thread(retrieve_context_docs, query)
+                all_rag_docs.extend(docs)
             except Exception:
                 pass
+
+    # Check for [NEEDS_INFO] anywhere in the answer (agent may embed it at end)
+    if not needs_more_info_flag and "[NEEDS_INFO]" in answer:
+        questions = extract_needed_info(answer)
+        if questions:
+            needs_more_info_flag = True
+            needed_info_list = questions
+            answer = build_needs_more_info_answer()
+
+    # Fallback: check if answer is a needs_info JSON object (legacy format)
+    if not needs_more_info_flag and (
+        answer.strip().startswith('{') or '"needs_more_info"' in answer
+    ):
+        try:
+            parsed = json.loads(answer)
+            if isinstance(parsed, dict) and parsed.get("needs_more_info") is True:
+                needs_more_info_flag = True
+                needed_info_list = parsed.get("needed_info", parsed.get("questions", []))
+                answer = build_needs_more_info_answer()
+        except json.JSONDecodeError:
+            pass
+
+    # Last fallback: detect inline questions in agent's natural language answer
+    if not needs_more_info_flag and not effective_file:
+        try:
+            normalized = normalize_response_contract(user_prompt, answer)
+            if normalized.needs_more_info and normalized.needed_info:
+                needs_more_info_flag = True
+                needed_info_list = normalized.needed_info
+                answer = build_needs_more_info_answer()
+        except Exception:
+            pass
 
     # Build grouped citations from all RAG tool results
     citations: List[Dict[str, Any]] = []

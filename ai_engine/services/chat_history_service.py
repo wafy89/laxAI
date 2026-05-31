@@ -65,13 +65,23 @@ def convert_to_schema_message(msg, user_id: str) -> dict:
         role = "system"
 
     citations_data = _extract_citations(msg)
+    file_content = _extract_file_content(msg.content)
+    display_content = _clean_for_display(msg.content)
+
+    if file_content:
+        has_file_attachment = True
+        content = f"{file_content}\n\n{display_content}"
+    else:
+        has_file_attachment = False
+        content = display_content
 
     return {
         "id": str(uuid.uuid4()),
         "user_id": user_id,
         "role": role,
-        "content": _clean_for_display(msg.content),
-        "file_content": _extract_file_content(msg.content),
+        "content": content,
+        "file_content": file_content,
+        "has_file_attachment": has_file_attachment,
         "citations": citations_data,
         "created_at": datetime.utcnow(),
     }

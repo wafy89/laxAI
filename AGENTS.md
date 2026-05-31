@@ -3,126 +3,90 @@
 ## Setup
 1. `python -m venv .venv && source .venv/bin/activate`
 2. `pip install -r requirements.txt`
-3. Copy `.env.example` → `.env`, fill `OPENAI_API_KEY` and `SECRET_KEY`
-4. DBs (`api.db`, `ai.db`) auto-create on first run
+3. Copy `.env.example` → `.env`, fill `GROQ_API_KEY` and `SECRET_KEY`
+4. Ollama must be running locally with `bge-m3` model pulled for FAISS
+5. DBs (`api.db`, `ai.db`) auto-create on first `uvicorn` start (table creation runs at import time in `main.py`, not inside `create_app()`)
 
 ## Running
-- Dev: `uvicorn main:app --reload`
-- Docs: http://localhost:8000/docs
-- Health: http://localhost:8000/health
+- Backend: `uvicorn main:app --reload` (http://localhost:8000/docs)
+- Frontend: `cd frontend && npm run dev` (Vite, `/api/*` proxied to :8000)
 
-## Architecture
-Two-layer split with separate SQLite databases:
+## Architecture Two-Layer Split
 
 | Layer | Dir | DB | Contents |
 |-------|-----|----|----------|
 | API/Auth | `backend/` | `api.db` | users, uploaded_files |
-| AI Logic | `ai_engine/` | `ai.db` | chat_history (LangChain), chat_sessions, conversation_summaries |
+| AI Logic | `ai_engine/` | `ai.db` | chat_sessions, conversation_summaries (LangChain `message_store` table auto-created by SQLChatMessageHistory) |
 
-Entry point: `main.py` creates the FastAPI app, mounts routers, creates tables on startup.
+Key quirks:
+- Cross-layer imports: `backend/` imports `ai_engine/` directly (no dependency inversion layer)
+- LLMs (`ChatGroq`) instantiated at module level in `ai_service.py` and `agentic_ai_service.py` — singletons
+- Background tasks (summary extraction + auto-title) run post-response via `BackgroundTasks`; AI DB uses `@retry_on_lock` for SQLite write contention
+- Agentic file context stored in `_session_files` dict (in-memory, lost on restart)
 
-## Key Files
+## Entrypoint
+`main.py:create_app()` builds FastAPI, mounts 5 routers: health, auth, chat, admin, files. CORS open (`*`).
+
+## Key Files (non-obvious ones)
 
 ### backend/
-- `api/v1/routes_chat.py` — Chat endpoints (legacy + agentic)
-- `api/v1/routes_user.py` — Register, login, logout, token refresh
-- `api/v1/routes_admin.py` — File upload/delete/reembed, vector store info
-- `api/v1/routes_files.py` — File download by ID
-- `core/auth.py` — JWT (HS256, 30min expiry), bcrypt passwords, role-based deps
-- `db/api/sqlite.py` — API database engine (pool_size=5 default, timeout=60)
-- `db/api/models.py` — UserModel, UploadedFileModel
-- `schemas/` — Pydantic models: user, chat, ai
+- `core/auth.py` — JWT (HS256, 30min access / 7-day refresh), bcrypt, reads Bearer header first then cookie fallback
+- `services/embedding_service.py` — Cross-layer bridge for FAISS embedding/deletion
+- `db/api/sqlite.py` — WAL mode, `pool_size=5`, `timeout=60`
 
 ### ai_engine/
-- `services/ai_service.py` — Legacy chat orchestration (intake gate, RAG, [NEEDS_INFO], citations)
-- `services/agentic_ai_service.py` — Agentic chat orchestration (LangChain agent wrapper)
-- `services/chat_history_service.py` — LangChain SQLChatMessageHistory wrapper, dedup, citations
-- `services/session_service.py` — Chat session CRUD (with auto-title)
-- `services/summarization_service.py` — Conversation summary CRUD
-- `services/legal_info_extractor.py` — Background legal-fact extraction from exchanges
-- `services/rag_service.py` — PDF/txt document processing, German law splitting, FAISS embedding
-- `services/file_context_service.py` — Chat file upload validation and text extraction
-- `services/langfuse_service.py` — Langfuse tracing helpers (4.x API)
-- `agent/core/main_agent.py` — Agent executor creation + `run_legal_assistant_agent`
-- `agent/tools/rag_tools.py` — `search_german_legal_documents` tool
-- `agent/tools/file_tools.py` — `get_uploaded_file_content_tool` (in-memory session store)
-- `agent/tools/clarification_tools.py` — `ask_for_clarifying_information` tool
-- `prompts/prompt_builder.py` — Legacy flow prompt assembly (system, RAG, summary, history, intake, normalize)
-- `prompts/agent_prompts/agent_system_prompt.py` — Static agent system prompt
-- `db/sqlite.py` — AI database engine + `@retry_on_lock` decorator
-- `db/vector_store.py` — FAISS vector store factory (bge-m3 via Ollama)
+- `db/sqlite.py` — WAL mode + `@retry_on_lock` decorator (3 retries, exponential backoff)
+- `agent/core/main_agent.py` — Agent executor + `run_legal_assistant_agent`
+- `chat_history_service.py` — LangChain `SQLChatMessageHistory` wrapper with dedup
+- `prompts/agent_prompts/agent_system_prompt.py` — static agent system prompt (edit here for agent behavior)
+- `langfuse_service.py` — tracing via Langfuse 4.x API
 
-## API Endpoints
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | / | — | Welcome |
-| GET | /docs | — | Swagger UI |
-| GET | /health | — | Health check |
-| POST | /api/v1/auth/register | — | Register user |
-| POST | /api/v1/auth/login | — | Login → JWT cookie |
-| POST | /api/v1/auth/logout | — | Clear JWT cookie |
-| POST | /api/v1/chat/ | JWT | Legacy chat (process_chat) |
-| POST | /api/v1/chat/agentic | JWT | Agent-based chat |
-| GET | /api/v1/chat/history | JWT | User's chat history |
-| GET | /api/v1/chat/health | — | AI configured? |
-| POST | /api/v1/admin/upload | Admin | Upload → embed in FAISS |
-| GET | /api/v1/admin/vector-store-info | Admin | Debug vector store |
+### frontend/
+- React 19 + Vite 8 + Tailwind CSS 4 + react-router-dom 7
+- Axios client with interceptors, proxy via `vite.config.ts`
+- Dark theme (`<html class="dark">`)
+
+## Endpoints
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/v1/auth/register` | — | Register |
+| POST | `/api/v1/auth/login` | — | Login → JWT cookie |
+| POST | `/api/v1/auth/logout` | — | Clear JWT cookie |
+| POST | `/api/v1/chat/` | JWT | Legacy chat |
+| POST | `/api/v1/chat/agentic` | JWT | Agent-based chat |
+| GET | `/api/v1/chat/history` | JWT | Chat history |
+| POST | `/api/v1/admin/upload` | Admin | Upload + embed in FAISS |
+| GET | `/api/v1/admin/vector-store-info` | Admin | Debug vector store |
 
 ## Chat Flows
 
-### Legacy (`process_chat`)
-1. Intake gate: `precheck_needed_info_intake` (skipped if file uploaded)
-2. RAG retrieval: `retrieve_context_docs` (3 docs via bge-m3 embeddings)
-3. Prompt assembly: system + summary + RAG + history + user
-4. LLM invoke → post-processing:
-   - `[NEEDS_INFO]` prefix → extract questions, return `needs_more_info: true`
-   - `[USED_RAG_CONTEXT]` token → keep citations
-   - `normalize_response_contract` fallback for inline questions
+### Legacy (`POST /api/v1/chat/`)
+1. Intake gate (`precheck_needed_info_intake`) — skipped if file uploaded
+2. RAG: `retrieve_context_docs` (3 docs via bge-m3)
+3. LLM → post-process `[NEEDS_INFO]` / `[USED_RAG_CONTEXT]` tokens
 
-### Agentic (`process_chat_agentic`)
+### Agentic (`POST /api/v1/chat/agentic`)
 1. Tools: `search_german_legal_documents`, `get_uploaded_file_content_tool`, `ask_for_clarifying_information`
-2. File content injected as SystemMessage with priority instruction
-3. Post-processing: check `intermediate_steps`, JSON prefix, normalizer fallback
-4. Citations only when LLM outputs `[USED_RAG_CONTEXT]`
+2. File persists in `_session_files[user_id]` across follow-ups; tool short-circuits `ask_for_clarifying_information`
 
 ## Behavioral Rules
-
-### Needs Info
-- Legacy: LLM outputs `[NEEDS_INFO]` + JSON array of questions
-- Agentic: agent calls `ask_for_clarifying_information` tool
-- API response: `{"answer": "...", "needs_more_info": true, "needed_info": [...]}`
-- Follow-up mode: intake gate bypassed, LLM instructed to answer (not ask), `[NEEDS_INFO]` stripped if present
-
-### File Upload
-- Intake gate skipped (file provides context)
-- File content injected as SystemMessage / prepended to user message
-- Agentic: file persists in `_session_files[user_id]` across follow-ups
-- Agentic: tool short-circuits `ask_for_clarifying_information` if file present
-
-### Citations
-- LLM outputs `[USED_RAG_CONTEXT]` at end of answer iff RAG content was used
-- Post-processing: token present → citations kept; absent → citations cleared
-- `rag_used` determined by token, NOT by tool invocation
-
-### Background Extractor
-- `update_summary_from_exchange` runs as `BackgroundTasks` (post-response)
-- Extracts legal facts, merges into `conversation_summaries`, newer overrides older
-
-### Current Question Priority
-- All prompts start with: "Your primary focus is the user's most recent question..."
-- Prevents historical context from distracting the LLM
+- **Needs info**: Legacy emits `[NEEDS_INFO]` + JSON; agentic calls clarification tool. Follow-up mode bypasses intake gate, strips `[NEEDS_INFO]`
+- **Citations**: LLM outputs `[USED_RAG_CONTEXT]` iff RAG was used. Post-processing: token present → keep citations; absent → clear. `rag_used` determined by token, NOT tool invocation
+- **File upload**: Intake gate skipped. Legacy: prepended as `[Uploaded File Content]`. Agentic: injected as SystemMessage with priority instruction
+- **Current question priority**: All prompts start with "Your primary focus is the user's most recent question..."
+- **Background extractor**: `update_summary_from_exchange` runs post-response, newer facts override older
 
 ## Env Vars
 | Variable | Required | Default |
 |----------|----------|---------|
-| `OPENAI_API_KEY` | Yes | — |
+| `GROQ_API_KEY` | Yes | — |
 | `SECRET_KEY` | Yes | — |
+| `OLLAMA_BASE_URL` | No | `http://localhost:11434` |
 | `API_DATABASE_URL` | No | `sqlite:///./api.db` |
 | `AI_DATABASE_URL` | No | `sqlite:///./ai.db` |
-| `OLLAMA_BASE_URL` | No | `http://localhost:11434` |
+| `LANGFUSE_*` | No | optional tracing |
 
 ## Notes
 - `langchain_classic` import in `main_agent.py` → use `langchain` instead
-- Ollama must be running locally with `bge-m3` model pulled for FAISS retrieval
-- FAISS index at `faiss_index/`; uploads at `uploads/`
-- `app.db` is unused legacy
+- FAISS index at `faiss_index/`; uploads at `uploads/` (both gitignored)
+- Error mapping in chat router: Groq API errors → HTTP 503/429/500/502

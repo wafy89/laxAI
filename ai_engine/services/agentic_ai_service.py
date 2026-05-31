@@ -3,8 +3,8 @@ import json
 import os
 from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage
-from langchain_openai import ChatOpenAI
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_groq import ChatGroq
 
 from ai_engine.agent.core.main_agent import (
     create_legal_assistant_agent,
@@ -25,10 +25,10 @@ from ai_engine.services.langfuse_service import (
 )
 from ai_engine.services.summarization_service import get_or_create_summary
 
-_agentic_llm = ChatOpenAI(
-    model="gpt-4o-mini",
+_agentic_llm = ChatGroq(
+    model="llama-3.3-70b-versatile",
     temperature=0.7,
-    api_key=os.getenv("OPENAI_API_KEY"),
+    api_key=os.getenv("GROQ_API_KEY"),
 )
 _agent_executor = create_legal_assistant_agent(_agentic_llm)
 
@@ -69,7 +69,8 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
         message_history.add_user_message(user_msg)
 
         context_messages = await build_context_messages(session_id)
-        # The current user prompt is passed separately as `input`; remove duplicate tail message.
+
+        # Remove duplicate tail message (current user prompt is passed as `input`)
         if (
                 context_messages
                 and isinstance(context_messages[-1], HumanMessage)
@@ -91,6 +92,7 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
                 user_id=user_id,
                 endpoint="/api/v1/chat/agentic",
             ),
+            is_fresh_upload=bool(file_context),
         )
 
         if needs_more_info:

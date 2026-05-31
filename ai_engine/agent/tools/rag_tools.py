@@ -12,10 +12,13 @@ def search_german_legal_documents(query: str) -> str:
     that is not provided in the current conversation history or uploaded file content.
     Returns a formatted string of relevant legal documents or "No relevant German legal documents found."
     """
-    docs = retrieve_context_docs(query)
+    try:
+        docs = retrieve_context_docs(query)
+    except Exception:
+        return "Legal document search is temporarily unavailable (vector store offline). Answer based on your general knowledge."
+
     if not docs:
         return "No relevant German legal documents found."
-
     formatted_docs = []
     for i, doc in enumerate(docs, 1):
         source = doc.metadata.get('source', 'Unknown')

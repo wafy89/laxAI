@@ -1,4 +1,10 @@
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Request, BackgroundTasks, Query
+from groq import (
+    APIConnectionError,
+    APIStatusError,
+    RateLimitError,
+    AuthenticationError,
+)
 
 from ai_engine.services.agentic_ai_service import process_chat_agentic
 from ai_engine.services.ai_service import process_chat, is_ai_configured
@@ -132,7 +138,7 @@ async def _handle_chat_request(
 ) -> AIResponse:
     """Common chat handler for both legacy and agentic modes."""
     if not is_ai_configured():
-        raise HTTPException(status_code=500, detail="OpenAI API key not configured")
+        raise HTTPException(status_code=500, detail="AI service API key not configured. Set GROQ_API_KEY in .env.")
 
     prompt_text = await _extract_prompt_from_request(request, prompt)
     user_id = str(current_user.id)
@@ -168,6 +174,16 @@ async def _handle_chat_request(
 
         return AIResponse(**response_payload)
 
+    except APIConnectionError:
+        raise HTTPException(status_code=503, detail="AI service is currently unreachable. Please try again later.")
+    except APIStatusError as e:
+        raise HTTPException(status_code=502, detail=f"AI service returned an error (status {e.status_code}). Please try again later.")
+    except RateLimitError:
+        raise HTTPException(status_code=429, detail="Too many requests to the AI service. Please wait a moment and try again.")
+    except AuthenticationError:
+        raise HTTPException(status_code=500, detail="AI service is misconfigured. Please contact the administrator.")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI processing error: {str(e)}")
 
@@ -220,5 +236,5 @@ async def ai_health():
     """Check if AI service is configured"""
     return {
         "status": "healthy" if is_ai_configured() else "misconfigured",
-        "openai_api_key_configured": is_ai_configured()
+        "ai_configured": is_ai_configured()
     }

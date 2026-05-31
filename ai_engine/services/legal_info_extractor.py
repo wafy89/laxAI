@@ -2,17 +2,17 @@
 import os
 
 from langchain_core.messages import HumanMessage
-from langchain_openai import ChatOpenAI
+from langchain_groq import ChatGroq
 
 from ai_engine.services.summarization_service import (
     get_or_create_summary,
     update_summary,
 )
 
-_extractor_llm = ChatOpenAI(
-    model="gpt-4o-mini",
+_extractor_llm = ChatGroq(
+    model="llama-3.1-8b-instant",
     temperature=0,
-    api_key=os.getenv("OPENAI_API_KEY"),
+    api_key=os.getenv("GROQ_API_KEY"),
     timeout=30,
 )
 
