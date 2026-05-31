@@ -50,7 +50,7 @@ def _invoke_parse_json(prompts, schema_cls):
         return schema_cls()
 
 # Constants
-MAX_RECENT_MESSAGES = 10
+MAX_RECENT_MESSAGES = 6
 MAX_CITATION_CHARS = 1700
 
 
