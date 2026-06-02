@@ -361,8 +361,9 @@ export function Chat() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-neutral-800 px-6 py-3">
+    <div className="flex h-full flex-row">
+      <div className="flex flex-1 flex-col min-w-0">
+      <div className="flex items-center justify-between border-b border-neutral-800 px-6 py-3 shrink-0">
         <div className="flex items-center gap-3">
           {/* Session dropdown */}
           <div className="relative" ref={dropdownRef}>
@@ -464,74 +465,26 @@ export function Chat() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <button
-              onClick={() => setFactsOpen(!factsOpen)}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
-              title="Session facts"
-            >
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Facts
-              {excludedFactIds.length > 0 && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[10px] text-amber-400">
-                  {excludedFactIds.length}
-                </span>
-              )}
-            </button>
-
-            {factsOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 w-80 rounded-lg border border-neutral-800 bg-neutral-900 shadow-xl">
-                <div className="border-b border-neutral-800 px-4 py-3">
-                  <p className="text-xs font-medium text-neutral-200">Session Facts</p>
-                  <p className="text-[10px] text-neutral-500">Uncheck to exclude a fact from this session</p>
-                </div>
-                <div className="max-h-72 overflow-y-auto p-2">
-                  {facts.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-neutral-600">
-                      No facts saved yet. Chat with the AI to build your profile.
-                    </div>
-                  ) : (
-                    facts.map((fact) => (
-                      <label
-                        key={fact.id}
-                        className="flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 hover:bg-neutral-800 transition-colors"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={!excludedFactIds.includes(fact.id)}
-                          onChange={() => toggleFactExclusion(fact.id)}
-                          className="mt-0.5 h-4 w-4 rounded border-neutral-700 bg-neutral-800 text-accent-500 focus:ring-accent-400/30"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className={clsx(
-                              'rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider',
-                              fact.category === 'profile' && 'bg-brand-600/20 text-brand-400',
-                              fact.category === 'language' && 'bg-accent-600/20 text-accent-400',
-                              fact.category === 'exchange' && 'bg-neutral-700 text-neutral-400',
-                            )}>
-                              {fact.label}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-neutral-400">{fact.content}</p>
-                        </div>
-                      </label>
-                    ))
-                  )}
-                </div>
-                <div className="border-t border-neutral-800 px-4 py-2">
-                  <a
-                    href="/saved-info"
-                    className="text-[10px] text-accent-500 hover:text-accent-400 transition-colors"
-                  >
-                    Manage all facts →
-                  </a>
-                </div>
-              </div>
+          <button
+            onClick={() => setFactsOpen(!factsOpen)}
+            className={clsx(
+              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors',
+              factsOpen
+                ? 'bg-accent-600/20 text-accent-400'
+                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
             )}
-          </div>
+            title="Toggle facts panel"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Facts
+            {excludedFactIds.length > 0 && (
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[10px] text-amber-400">
+                {excludedFactIds.length}
+              </span>
+            )}
+          </button>
           {messages.length > 0 && (
           <button
             onClick={clearChat}
@@ -596,6 +549,68 @@ export function Chat() {
         onOpenNeedsDialog={() => setNeedsDialogOpen(true)}
         onViewFile={setPreviewFile}
       />
+      </div>
+
+      {factsOpen && (
+      <aside className="w-96 shrink-0 border-l border-neutral-800 flex flex-col bg-neutral-950">
+        <div className="border-b border-neutral-800 px-4 py-3 shrink-0">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-neutral-200">User Facts</p>
+            <button
+              onClick={() => setFactsOpen(false)}
+              className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <p className="mt-1 text-[10px] leading-tight text-neutral-500">Info the agent tracks about you to keep context across sessions. Uncheck to exclude from this chat.</p>
+        </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {facts.length === 0 ? (
+            <div className="px-3 py-8 text-center text-xs text-neutral-600">
+              No facts saved yet. Chat with the AI to build your profile.
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              {facts.map((fact) => (
+                <label
+                  key={fact.id}
+                  className="flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 hover:bg-neutral-800 transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={!excludedFactIds.includes(fact.id)}
+                    onChange={() => toggleFactExclusion(fact.id)}
+                    className="mt-0.5 h-4 w-4 rounded border-neutral-700 bg-neutral-800 text-accent-500 focus:ring-accent-400/30 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className={clsx(
+                      'rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider',
+                      fact.category === 'profile' && 'bg-brand-600/20 text-brand-400',
+                      fact.category === 'language' && 'bg-accent-600/20 text-accent-400',
+                      fact.category === 'exchange' && 'bg-neutral-700 text-neutral-400',
+                    )}>
+                      {fact.label}
+                    </span>
+                    <p className="mt-0.5 text-xs text-neutral-400">{fact.content}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="border-t border-neutral-800 px-4 py-2 shrink-0">
+          <a
+            href="/saved-info"
+            className="text-[10px] text-accent-500 hover:text-accent-400 transition-colors"
+          >
+            Manage all facts →
+          </a>
+        </div>
+      </aside>
+      )}
 
       <NeedsInfoDialog
         open={needsDialogOpen}
