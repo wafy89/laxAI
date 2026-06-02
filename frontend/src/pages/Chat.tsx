@@ -11,7 +11,7 @@ import { FileViewer } from '../components/chat/FileViewer';
 import { Spinner } from '../components/ui/Spinner';
 import { Badge } from '../components/ui/Badge';
 import * as chatApi from '../api/chat';
-import type { ChatResponse, ChatHistoryMessage, ChatSession } from '../types';
+import type { ChatResponse, ChatHistoryMessage, ChatSession, Fact } from '../types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -56,6 +56,31 @@ export function Chat() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Facts panel state
+  const [factsOpen, setFactsOpen] = useState(false);
+  const [facts, setFacts] = useState<Fact[]>([]);
+  const [excludedFactIds, setExcludedFactIds] = useState<string[]>([]);
+
+  // Load facts + exclusions when session changes (preload even before panel opens)
+  useEffect(() => {
+    if (!sessionId) return;
+    chatApi.listFacts().then(setFacts).catch(() => {});
+    chatApi.getSessionExclusions(sessionId).then(setExcludedFactIds).catch(() => {});
+  }, [sessionId]);
+
+  const toggleFactExclusion = async (factId: string) => {
+    if (!sessionId) return;
+    const newExcluded = excludedFactIds.includes(factId)
+      ? excludedFactIds.filter((id) => id !== factId)
+      : [...excludedFactIds, factId];
+    setExcludedFactIds(newExcluded);
+    try {
+      await chatApi.setSessionExclusions(sessionId, newExcluded);
+    } catch {
+      setExcludedFactIds(excludedFactIds);
+    }
+  };
 
   const prevSessionRef = useRef(sessionId);
 
@@ -438,7 +463,76 @@ export function Chat() {
             <Badge variant="danger">Offline</Badge>
           )}
         </div>
-        {messages.length > 0 && (
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <button
+              onClick={() => setFactsOpen(!factsOpen)}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+              title="Session facts"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Facts
+              {excludedFactIds.length > 0 && (
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[10px] text-amber-400">
+                  {excludedFactIds.length}
+                </span>
+              )}
+            </button>
+
+            {factsOpen && (
+              <div className="absolute right-0 top-full z-50 mt-1 w-80 rounded-lg border border-neutral-800 bg-neutral-900 shadow-xl">
+                <div className="border-b border-neutral-800 px-4 py-3">
+                  <p className="text-xs font-medium text-neutral-200">Session Facts</p>
+                  <p className="text-[10px] text-neutral-500">Uncheck to exclude a fact from this session</p>
+                </div>
+                <div className="max-h-72 overflow-y-auto p-2">
+                  {facts.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-neutral-600">
+                      No facts saved yet. Chat with the AI to build your profile.
+                    </div>
+                  ) : (
+                    facts.map((fact) => (
+                      <label
+                        key={fact.id}
+                        className="flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 hover:bg-neutral-800 transition-colors"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!excludedFactIds.includes(fact.id)}
+                          onChange={() => toggleFactExclusion(fact.id)}
+                          className="mt-0.5 h-4 w-4 rounded border-neutral-700 bg-neutral-800 text-accent-500 focus:ring-accent-400/30"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className={clsx(
+                              'rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider',
+                              fact.category === 'profile' && 'bg-brand-600/20 text-brand-400',
+                              fact.category === 'language' && 'bg-accent-600/20 text-accent-400',
+                              fact.category === 'exchange' && 'bg-neutral-700 text-neutral-400',
+                            )}>
+                              {fact.label}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-neutral-400">{fact.content}</p>
+                        </div>
+                      </label>
+                    ))
+                  )}
+                </div>
+                <div className="border-t border-neutral-800 px-4 py-2">
+                  <a
+                    href="/saved-info"
+                    className="text-[10px] text-accent-500 hover:text-accent-400 transition-colors"
+                  >
+                    Manage all facts →
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+          {messages.length > 0 && (
           <button
             onClick={clearChat}
             className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
@@ -449,6 +543,7 @@ export function Chat() {
             Clear
           </button>
         )}
+      </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">

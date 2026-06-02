@@ -5,6 +5,7 @@ import { Layout } from './components/layout/Layout';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Chat } from './pages/Chat';
+import { SavedInfo } from './pages/SavedInfo';
 import { Admin } from './pages/Admin';
 import { NotFound } from './pages/NotFound';
 
@@ -21,6 +22,7 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/chat" element={<Chat />} />
+              <Route path="/saved-info" element={<SavedInfo />} />
               <Route element={<AdminRoute />}>
                 <Route path="/admin" element={<Admin />} />
               </Route>

@@ -1,5 +1,5 @@
-"""AI database models (chat sessions, conversation summaries)."""
-from sqlalchemy import Column, String, DateTime, Text
+"""AI database models (chat sessions, conversation summaries, user facts)."""
+from sqlalchemy import Column, String, DateTime, Text, Boolean, UniqueConstraint
 from datetime import datetime
 import uuid
 
@@ -26,3 +26,35 @@ class ConversationSummaryModel(Base):
     summary = Column(Text, nullable=False, default="")
     last_message_id = Column(String, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class UserFact(Base):
+    """Structured user facts extracted from conversations."""
+    __tablename__ = "user_facts"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
+    user_id = Column(String, nullable=False, index=True)
+    category = Column(String, nullable=False, default="profile")
+    label = Column(Text, nullable=False)
+    content = Column(Text, nullable=False, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "label", name="uq_user_fact_label"),
+    )
+
+
+class SessionFactExclusion(Base):
+    """Facts excluded from LLM context per session."""
+    __tablename__ = "session_fact_exclusions"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
+    session_id = Column(String, nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    fact_id = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("session_id", "fact_id", name="uq_session_fact_exclusion"),
+    )

@@ -19,11 +19,11 @@ from ai_engine.services.chat_history_service import (
     get_message_history,
     add_ai_message_with_citations,
 )
+from ai_engine.services.fact_service import resolve_session_summary
 from ai_engine.services.langfuse_service import (
     build_langfuse_runnable_config,
     create_chat_trace
 )
-from ai_engine.services.summarization_service import get_or_create_summary
 
 _agentic_llm = ChatGroq(
     model="llama-3.3-70b-versatile",
@@ -60,8 +60,7 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
         needed_info_from_prev = _latest_needed_info_from_history(history_before_user_message)
 
-        summary_model = get_or_create_summary(user_id)
-        stored_summary = summary_model.summary or ""
+        stored_summary = resolve_session_summary(user_id, session_id)
 
         user_msg = prompt.strip()
         if file_context:

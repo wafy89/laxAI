@@ -41,3 +41,20 @@ class CreateSessionRequest(BaseModel):
 
 class UpdateSessionRequest(BaseModel):
     title: str
+
+
+class FactResponse(BaseModel):
+    id: str
+    category: str
+    label: str
+    content: str
+
+
+class FactUpdateRequest(BaseModel):
+    category: str = "profile"
+    label: str
+    content: str
+
+
+class SessionExclusionsRequest(BaseModel):
+    fact_ids: list[str]

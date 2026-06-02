@@ -55,7 +55,15 @@ Key quirks:
 | POST | `/api/v1/chat/` | JWT | Legacy chat |
 | POST | `/api/v1/chat/agentic` | JWT | Agent-based chat |
 | GET | `/api/v1/chat/history` | JWT | Chat history |
+| GET | `/api/v1/chat/facts` | JWT | List user facts |
+| PUT | `/api/v1/chat/facts` | JWT | Create/update fact by label |
+| PUT | `/api/v1/chat/facts/{id}` | JWT | Edit fact by ID |
+| DELETE | `/api/v1/chat/facts/{id}` | JWT | Delete fact permanently |
+| GET | `/api/v1/chat/sessions/{id}/exclusions` | JWT | List excluded facts in session |
+| PUT | `/api/v1/chat/sessions/{id}/exclusions` | JWT | Replace session exclusions |
+| GET | `/api/v1/chat/sessions/{id}/resolved-summary` | JWT | Preview summary after exclusions |
 | POST | `/api/v1/admin/upload` | Admin | Upload + embed in FAISS |
+| POST | `/api/v1/admin/backfill-facts` | Admin | Backfill facts from text summaries |
 | GET | `/api/v1/admin/vector-store-info` | Admin | Debug vector store |
 
 ## Chat Flows

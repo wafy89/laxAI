@@ -29,7 +29,6 @@ from ai_engine.services.langfuse_service import (
     create_chat_trace,
     create_rag_trace
 )
-from ai_engine.services.summarization_service import get_or_create_summary
 
 # Main LLM for responses
 llm = ChatGroq(
@@ -233,8 +232,8 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         history_before_user_message = message_history.messages
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
-        summary_model = get_or_create_summary(user_id)
-        stored_summary = summary_model.summary or ""
+        from ai_engine.services.fact_service import resolve_session_summary
+        stored_summary = resolve_session_summary(user_id, session_id)
 
         user_msg = prompt.strip()
         if file_context:

@@ -85,4 +85,21 @@ export interface UploadResponse {
   embedding_status: string;
 }
 
+export interface Fact {
+  id: string;
+  category: string;
+  label: string;
+  content: string;
+}
+
+export interface FactUpdateRequest {
+  category: string;
+  label: string;
+  content: string;
+}
+
+export interface SessionExclusionsRequest {
+  fact_ids: string[];
+}
+
 

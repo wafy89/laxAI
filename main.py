@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from ai_engine.db.sqlite import engine as ai_engine, Base as AiBase
 from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel  # noqa: ensure tables created
-from backend.api.v1 import routes_chat, routes_admin, routes_files, health, routes_user
+from backend.api.v1 import routes_chat, routes_admin, routes_files, health, routes_user, routes_facts
 from backend.db.api.sqlite import engine as api_engine, Base as ApiBase
 
 # Create database tables
@@ -41,6 +41,7 @@ def create_app() -> FastAPI:
     app.include_router(routes_chat.router, prefix="/api/v1/chat", tags=["Chat"])
     app.include_router(routes_admin.router, prefix="/api/v1/admin", tags=["Admin"])
     app.include_router(routes_files.router, prefix="/api/v1/files", tags=["Files"])
+    app.include_router(routes_facts.router, prefix="/api/v1/chat", tags=["Facts"])
 
     @app.get("/")
     def root():

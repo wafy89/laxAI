@@ -229,3 +229,16 @@ async def get_vector_store_info(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get vector store info: {str(e)}"
         )
+
+
+@router.post("/backfill-facts")
+async def backfill_facts(
+        current_user: UserModel = Depends(get_current_admin_user),
+):
+    """One-time backfill: extract structured facts from existing text summaries."""
+    from ai_engine.services.fact_service import backfill_all_users
+    results = backfill_all_users()
+    return {
+        "message": f"Backfilled facts for {len(results)} users",
+        "details": results,
+    }

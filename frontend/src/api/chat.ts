@@ -67,3 +67,41 @@ export async function renameSession(sessionId: string, title: string): Promise<C
 export async function deleteSession(sessionId: string): Promise<void> {
   await api.delete(`/chat/sessions/${sessionId}`);
 }
+
+// ── Facts API ──────────────────────────────────────────────────────────────
+
+import type { Fact, FactUpdateRequest, SessionExclusionsRequest } from '../types';
+
+export async function listFacts(): Promise<Fact[]> {
+  const response = await api.get<Fact[]>('/chat/facts');
+  return response.data;
+}
+
+export async function createOrUpdateFact(data: FactUpdateRequest): Promise<Fact> {
+  const response = await api.put<Fact>('/chat/facts', data);
+  return response.data;
+}
+
+export async function editFact(factId: string, data: FactUpdateRequest): Promise<Fact> {
+  const response = await api.put<Fact>(`/chat/facts/${factId}`, data);
+  return response.data;
+}
+
+export async function deleteFact(factId: string): Promise<void> {
+  await api.delete(`/chat/facts/${factId}`);
+}
+
+export async function getSessionExclusions(sessionId: string): Promise<string[]> {
+  const response = await api.get<string[]>(`/chat/sessions/${sessionId}/exclusions`);
+  return response.data;
+}
+
+export async function setSessionExclusions(sessionId: string, factIds: string[]): Promise<string[]> {
+  const response = await api.put<string[]>(`/chat/sessions/${sessionId}/exclusions`, { fact_ids: factIds } as SessionExclusionsRequest);
+  return response.data;
+}
+
+export async function getResolvedSummary(sessionId: string): Promise<string> {
+  const response = await api.get<{ summary: string }>(`/chat/sessions/${sessionId}/resolved-summary`);
+  return response.data.summary;
+}

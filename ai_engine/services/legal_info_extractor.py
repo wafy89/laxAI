@@ -1,9 +1,10 @@
-"""Background legal-info extractor. Runs per-exchange, updates user summary."""
+"""Background legal-info extractor. Runs per-exchange, updates user summary + facts."""
 import os
 
 from langchain_core.messages import HumanMessage
 from langchain_groq import ChatGroq
 
+from ai_engine.services.fact_service import extract_facts_from_exchange
 from ai_engine.services.summarization_service import (
     get_or_create_summary,
     update_summary,
@@ -71,3 +72,6 @@ def update_summary_from_exchange(
             update_summary(user_id, updated, last_message_id="")
     except Exception:
         pass
+
+    # Also extract structured facts in parallel
+    extract_facts_from_exchange(user_id, user_prompt, ai_response)
