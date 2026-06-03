@@ -1,6 +1,6 @@
 # Cloud Migration Plan: Free & Deployable AI Stack
 
-> **Status update (May 2026):** LLM + structured output migration to Groq is **complete**. The project now runs entirely on Groq (Llama 3.3 70B) with manual JSON parsing — no OpenAI dependency remains. This doc tracks the remaining cloud migration: embeddings, database, vector store, file storage, and hosting.
+> **Status update (Jun 2026):** LLM + structured output migration to Groq is **complete**. Gemini embedding-001 has been chosen as the embedding provider. This doc tracks the remaining cloud migration: embeddings, database, vector store, file storage, and hosting.
 
 ## Do I still need a vector DB when using cloud embeddings?
 
@@ -34,20 +34,7 @@ All three are what a vector database does. The good news: with **pgvector** (a P
 
 ### Will the frontend be hosted alongside the backend?
 
-**Either way works.** There are two approaches:
-
-**Option A (recommended): FastAPI serves the frontend**
-- Build the frontend (`npm run build` produces `frontend/dist/`)
-- Mount it in `main.py` via `StaticFiles` + catch-all route for SPA routing
-- Single deployment on Render/Fly.io — one service, one domain
-- Proxy config in `vite.config.ts` already routes `/api/*` to FastAPI
-
-**Option B: Separate hosting**
-- Frontend on Vercel (free tier, no CC)
-- Backend on Render/Fly.io (free tier)
-- CORS is already configured wide-open (`allow_origins=["*"]`)
-
-Both are valid. Option A is simpler to deploy and manage for a portfolio project.
+✅ DECIDED — **Option A: FastAPI serves the frontend.** Single deployment on Render — one service, one domain. Simpler to deploy and manage.
 
 ### Will the files I upload for RAG fit in the free tier space?
 
@@ -63,15 +50,9 @@ Both are valid. Option A is simpler to deploy and manage for a portfolio project
 | Chunks per typical 500-page German law book | ~200-500 |
 | Law books that fit in free tier | ~150-375 |
 
-**One catch: uploaded source files.** The original PDFs/TXTs are stored locally in `/uploads/` — that won't survive on Render/Fly.io's ephemeral filesystem (deletes on restart). You have two options:
+**One catch: uploaded source files.** The original PDFs/TXTs are stored locally in `/uploads/` — that won't survive on Render's ephemeral filesystem (deletes on restart). ✅ DECIDED — **Cloudflare R2** (10 GB free, no CC).
 
-| Option | Where | Free Tier | Best For |
-|--------|-------|-----------|----------|
-| **Cloudflare R2** | Object storage | 10 GB, no CC | Portable, fast |
-| **Backblaze B2** | Object storage | 10 GB, no CC | Cheapest overage |
-| **Store in Neon** | PostgreSQL BYTEA column | Uses 0.5 GB pool | Simple, no extra service |
-
-For a portfolio project with ~10-20 uploaded documents (PDFs), even storing them in Neon is fine — each PDF averages ~2-5 MB, so 10-20 = 20-100 MB of the 512 MB pool.
+For a portfolio project with ~10-20 uploaded documents (PDFs), R2's free tier is more than enough.
 
 ---
 
@@ -88,15 +69,15 @@ For a portfolio project with ~10-20 uploaded documents (PDFs), even storing them
 | LangChain package | `langchain-groq` → `ChatGroq` |
 | Env var | `GROQ_API_KEY` |
 
-### Cohere (Embeddings)
+### Gemini (Embeddings)
 
 | Detail | Value |
 |--------|-------|
-| Signup | cohere.com — no credit card |
-| Recommended model | `embed-multilingual-v3.0` (1024-dim, 100+ languages) |
-| Free rate limits | 2,000 inputs/min for embed endpoint (trial — 30 days) |
-| LangChain package | `langchain-cohere` → `CohereEmbeddings` |
-| Env var | `COHERE_API_KEY` |
+| Signup | aistudio.google.com — no credit card |
+| Recommended model | `models/embedding-001` (768-dim, multilingual) |
+| Free rate limits | 1,500 req/day, genuinely free (no trial expiry) |
+| LangChain package | `langchain-google-genai` → `GoogleGenerativeAIEmbeddings` |
+| Env var | `GOOGLE_API_KEY` |
 
 ### Neon (PostgreSQL + pgvector)
 
@@ -113,18 +94,18 @@ For a portfolio project with ~10-20 uploaded documents (PDFs), even storing them
 ## Data Flow After Migration
 
 ```
-User → FastAPI app serves frontend/dist/ (hosted on Render/Fly.io)
+User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
       ↓
   Groq API (LLM inference)
       ↓
-  Cohere API (text → vector embeddings)
+  Gemini API (text → vector embeddings, 768-dim)
       ↓
   Cloudflare R2 (uploaded PDF/TXT source files — 10 GB free)
       ↓
   Neon PostgreSQL (single database — 0.5 GB free)
-      ├── users, uploaded_files, auth
-      ├── conversation_summaries, chat_history
-      └── pgvector: document_embeddings (RAG vectors + text chunks)
+      ├── public.users, public.uploaded_files (auth)
+      ├── public.chat_sessions, public.conversation_summaries (AI)
+      └── public.document_embeddings (pgvector)
 ```
 
 ---
@@ -141,12 +122,15 @@ User → FastAPI app serves frontend/dist/ (hosted on Render/Fly.io)
 | `ai_engine/services/ai_service.py:410-412` | `is_ai_configured()` → `GROQ_API_KEY` |
 | All `ai_service.py` structured output calls | Replaced `with_structured_output()` with `_invoke_parse_json()` — manual JSON parsing via `llm.invoke(prompts, response_format={"type": "json_object"})` + `json.loads()`. Works with any provider, no OpenAI dependency. |
 
-### 2. Embedding Provider Swap (Ollama → Cohere)
+### 2. Embedding Provider Swap (Ollama → Gemini) ✅ DECIDED
 
 | File | Change |
 |------|--------|
-| `ai_engine/db/vector_store.py:4-5` | Replace `from langchain_ollama import OllamaEmbeddings` with `from langchain_cohere import CohereEmbeddings` |
-| `ai_engine/db/vector_store.py:12-17` | `get_embeddings_model()` returns `CohereEmbeddings(model="embed-multilingual-v3.0", cohere_api_key=...)` |
+| `ai_engine/db/vector_store.py:4-5` | Replace `from langchain_ollama import OllamaEmbeddings` with `from langchain_google_genai import GoogleGenerativeAIEmbeddings` |
+| `ai_engine/db/vector_store.py:12-17` | `get_embeddings_model()` returns `GoogleGenerativeAIEmbeddings(model="models/embedding-001")` |
+| `requirements.txt` | Add `langchain-google-genai`; remove `langchain-ollama` |
+| `.env.example` | Remove `OLLAMA_BASE_URL`; add `GOOGLE_API_KEY` |
+| `vector_size` throughout | Gemini outputs **768-dim** (not 1024) — update `PGVectorStore` creation and any vector size references |
 
 ### 3. Vector Store Swap (FAISS → PGVectorStore)
 
@@ -166,11 +150,9 @@ User → FastAPI app serves frontend/dist/ (hosted on Render/Fly.io)
 | `backend/db/api/models.py` | Same |
 | `main.py:11-18` | Replace two engine inits with single shared engine. Both `ApiBase` and `AiBase` share the same PostgreSQL engine |
 
-> **Schema strategy:** Two approaches:
-> - **Option A (recommended):** Different schema names in same DB (`api` and `ai`). Tables become `api.users`, `api.uploaded_files`, `ai.chat_sessions`, etc. Requires `schema=...` in `__table_args__`.
-> - **Option B:** Keep all tables in `public` schema with unique names. Simpler but no logical separation.
+> **Schema strategy:** ✅ DECIDED — **Option B: Single `public` schema.** Table names are already unique across the two layers (`users`, `uploaded_files`, `chat_sessions`, `conversation_summaries`, `user_facts`, `session_fact_exclusions`, `document_embeddings`, plus LangChain's `message_store`). No `schema=` param needed — simpler, fewer moving parts.
 >
-> **Sync vs async driver:** Current codebase uses sync SQLAlchemy throughout. Stay on sync (`psycopg2`) — switching to `asyncpg` would require making every DB call async, which is a massive refactor.
+> **Sync vs async driver:** ✅ DECIDED — Stay on sync (`psycopg2`). Switching to `asyncpg` would require making every DB call async, which is a massive refactor.
 
 ### 5. File Storage (local → Cloudflare R2)
 
@@ -193,8 +175,8 @@ User → FastAPI app serves frontend/dist/ (hosted on Render/Fly.io)
 
 | File | Change |
 |------|--------|
-| `.env.example` | Add `GROQ_API_KEY`, `COHERE_API_KEY`, `NEON_DATABASE_URL`, `R2_*`; remove `OPENAI_API_KEY`, `OLLAMA_BASE_URL` |
-| `requirements.txt` | Add `langchain-groq`, `langchain-cohere`, `langchain-postgres`, `psycopg2-binary`, `boto3`; remove `langchain-ollama` |
+| `.env.example` | Add `GOOGLE_API_KEY`, `NEON_DATABASE_URL`, `R2_*`, `CORS_ORIGIN`; remove `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `LANGFUSE_*` |
+| `requirements.txt` | Add `langchain-google-genai`, `langchain-postgres`, `psycopg2-binary`, `boto3`; remove `langchain-ollama`, `faiss-cpu` |
 
 ### 8. Health/Config Check
 
@@ -229,22 +211,6 @@ For Option B (separate frontend/backend), keep wide-open but restrict to the fro
 
 All three structured-output functions (`normalize_response_contract`, `refine_needed_info_questions`, `precheck_needed_info_intake`) now use `_invoke_parse_json()` — a shared helper that calls `llm.invoke(prompts, response_format={"type": "json_object"})` and parses the result with `json.loads()`. Zero OpenAI dependency, works with any text-returning provider.
 
-### Embedding Provider (Ollama → Gemini)
-
-**Target:** Replace Ollama's `bge-m3` (local) with Google Gemini's `embedding-001` (free API, 1,500 req/day, no credit card).
-
-**What to change:**
-| File | Change |
-|------|--------|
-| `ai_engine/db/vector_store.py:4-5` | Replace `from langchain_ollama import OllamaEmbeddings` with `from langchain_google_genai import GoogleGenerativeAIEmbeddings` |
-| `ai_engine/db/vector_store.py:12-17` | `get_embeddings_model()` returns `GoogleGenerativeAIEmbeddings(model="models/embedding-001")` |
-| `requirements.txt` | Add `langchain-google-genai`; remove `langchain-ollama` if no longer needed for anything else |
-
-**Why Gemini over Cohere:**
-- No trial expiry — genuinely free tier, not 30-day trial
-- 768-dim output works with pgvector
-- No credit card required to sign up
-
 ### Agentic Flow + Groq Rate Limits
 
 The agent has `max_iterations=10` in `main_agent.py:47`. Each iteration is a separate LLM call. So 1 user request = up to 10 Groq API calls.
@@ -275,13 +241,76 @@ After migration to PostgreSQL:
 - Option A: Remove the decorator entirely (PostgreSQL handles concurrency natively)
 - Option B: Adapt to catch `sqlalchemy.exc.OperationalError` generally (not just "database is locked")
 
+### Usage Controls (Rate Limiting & Spend Protection)
+
+None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier — they just return 429 errors (or in Groq's case, the 1,000 req/day limit is a soft cap that can burst). To avoid surprises:
+
+**What to implement before public deployment:**
+
+| API | Limit | Protection Strategy |
+|-----|-------|--------------------|
+| **Groq** (LLM) | 30 RPM, ~1,000 req/day | Per-user rate limiter: max **20 req/hr** per user (allows ~20 conversations/day). Global: max **50 req/5min** across all users. Agentic calls count more (up to 10 sub-calls per user message). |
+| **Gemini** (embeddings) | 1,500 req/day | Embeddings only run on admin file upload, not on user chat — low risk. Cap at **50 uploads/day** globally. |
+| **Neon** (DB) | 100 CU-hr/mo | No action needed — Neon suspends the DB when compute hours run out (graceful degradation, no charges). |
+| **Cloudflare R2** | 10 GB storage | No action needed — 10 GB is plenty for a portfolio. |
+
+**Implementation approach:**
+
+1. **Add `backend/services/rate_limiter.py`** — simple in-memory token bucket per user (resets on restart, which is fine for a portfolio). For production, use Redis, but in-memory is sufficient for Render's single-process free tier.
+
+   ```python
+   from collections import defaultdict
+   import time
+
+   class RateLimiter:
+       def __init__(self, max_requests: int, window_seconds: int):
+           self.max_requests = max_requests
+           self.window = window_seconds
+           self.buckets: dict[str, list[float]] = defaultdict(list)
+
+       def check(self, key: str) -> bool:
+           now = time.time()
+           window_start = now - self.window
+           self.buckets[key] = [t for t in self.buckets[key] if t > window_start]
+           if len(self.buckets[key]) >= self.max_requests:
+               return False
+           self.buckets[key].append(now)
+           return True
+
+   chat_limiter = RateLimiter(max_requests=20, window_seconds=3600)  # 20 req/hr per user
+   global_limiter = RateLimiter(max_requests=50, window_seconds=300)  # 50 req/5min global
+   ```
+
+2. **Add dependency to `backend/core/auth.py` or a new `backend/core/deps.py`:**
+   ```python
+   def rate_limit(current_user = Depends(get_current_active_user)):
+       if not chat_limiter.check(current_user.id):
+           raise HTTPException(status_code=429, detail="Rate limit exceeded. You can send 20 messages per hour.")
+       if not global_limiter.check("global"):
+           raise HTTPException(status_code=429, detail="Service is busy. Try again in a few minutes.")
+   ```
+
+3. **Wire into chat routes** — add `Depends(rate_limit)` to `POST /api/v1/chat/` and `POST /api/v1/chat/agentic`.
+
+4. **Gemini embedding protection** — add check in `routes_admin.py` upload endpoint: reject if `global_limiter` for `"embedding"` key exceeds 50/day.
+
+**Graceful degradation when limits hit:**
+- Return HTTP 429 with a clear message: "You've reached the free tier limit. Try again in X minutes."
+- Do NOT silently fail or return bad responses — the frontend already handles 4xx errors via Axios interceptor.
+
+**Why not just rely on API-level 429s?**
+- Groq's 1,000 req/day is shared across all users — one heavy user could drain the entire daily budget
+- Per-user limits ensure fair sharing and prevent one person from taking down the service
+- In-memory limits reset on server restart, which is acceptable for a portfolio (Render scales to zero anyway)
+
 ---
 
 ## Migration Steps (in order)
 
 1. **Install dependencies**
    ```bash
-   pip install langchain-groq langchain-cohere langchain-postgres psycopg2-binary boto3
+   pip install langchain-google-genai langchain-postgres psycopg2-binary boto3
+   pip uninstall langchain-ollama faiss-cpu  # remove local-only packages
    ```
 
 2. **Set up Neon**
@@ -290,59 +319,63 @@ After migration to PostgreSQL:
    - Copy the connection string (`postgresql://user:pass@ep-xxx.us-east-2.aws.neon.tech/dbname`)
    - Enable pgvector: `CREATE EXTENSION vector;`
 
-3. **Set up Cloudflare R2** (for uploaded file storage)
+3. **Set up Gemini**
+   - Sign up at aistudio.google.com — no credit card
+   - Generate an API key
+   - Set `GOOGLE_API_KEY` in `.env`
+
+4. **Set up Cloudflare R2** (for uploaded file storage)
    - Sign up at cloudflare.com — no credit card
    - Create an R2 bucket (public or presigned URL access)
    - Generate API token with read/write permissions
    - Add env vars: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
 
-4. **Replace SQLite → PostgreSQL**
-   - Create a shared `backend/db/engine.py` with PostgreSQL configuration
-   - Keep sync `psycopg2` driver (not asyncpg — would require too much refactoring)
-   - Remove or slim the two separate `sqlite.py` files
-   - Decide on schema strategy (shared `public` schema vs separate `api`/`ai` schemas)
-   - Update `main.py` to initialize both model bases on the single engine
-   - Remove `@retry_on_lock` decorators (or adapt for PostgreSQL)
-   - SQLAlchemy ORM code needs no schema changes — only the connection string changes
+5. **Swap embedding model (Ollama → Gemini)**
+   - `ai_engine/db/vector_store.py` — `OllamaEmbeddings` → `GoogleGenerativeAIEmbeddings`
+   - Test that `get_embeddings_model().embed_query("test")` works
 
-5. **Replace local file storage → R2**
-   - Create `backend/services/file_storage.py` (upload, download, delete via boto3 S3-compatible API)
-   - Update `routes_files.py` and `routes_admin.py` to use the new storage
-   - Update `embedding_service.py` to read from R2 when embedding
-
-6. **Fix in-memory state (`file_tools.py`)**
-   - The `_session_files` dict won't survive restarts or multi-worker deployments
-   - The file content is already persisted in chat history (prepended to user message)
-   - Update the agent tools to read file content from `SQLChatMessageHistory` instead of the in-memory dict
-   - Or simply have the agent read the file from the chat history context
+6. **Replace SQLite → PostgreSQL**
+   - Create a shared `backend/db/engine.py` with PostgreSQL + `psycopg2`
+   - Remove the two separate `sqlite.py` files (move `get_db` into shared engine)
+   - Both `ApiBase` and `AiBase` use the same PostgreSQL engine
+   - Single `public` schema — table names are already unique
+   - Remove `@retry_on_lock` decorators (PostgreSQL handles concurrency natively)
+   - Update `main.py` — single engine init, no ALTER TABLE migrations
 
 7. **Replace FAISS → PGVectorStore**
    - Rewrite `ai_engine/db/vector_store.py`:
-     - `get_embeddings_model()` returns `CohereEmbeddings`
-     - `PGEngine.from_connection_string(url=NEON_DATABASE_URL)` creates the connection pool
-     - `PGVectorStore.create(engine=engine, table_name="document_embeddings", embedding_service=embedding, vector_size=1024)` creates/connects the store
-   - Update `rag_service.py` to call the new `PGVectorStore` methods
-   - Update `embedding_service.py` to delete via SQL instead of FAISS rebuild
+     - `get_embeddings_model()` returns `GoogleGenerativeAIEmbeddings`
+     - `PGEngine.from_connection_string(url=NEON_DATABASE_URL)` creates the pool
+     - `PGVectorStore.create(engine=engine, table_name="document_embeddings", embedding_service=embedding, vector_size=768)` — Gemini is 768-dim
+   - `embedding_service.py` — delete via `DELETE FROM document_embeddings WHERE file_id = ?`
 
-8. ~~**Swap LLM provider**~~ ✅ DONE
-   - `ChatOpenAI` → `ChatGroq` in 4 files
-   - `with_structured_output()` → `_invoke_parse_json()` (manual JSON parsing)
-   - `is_ai_configured()` checks `GROQ_API_KEY`
-   - All Llama 3.3 70B, extractor uses 8B for speed
+8. **Replace local file storage → R2**
+   - New `backend/services/file_storage.py` (upload/download/delete via boto3)
+   - Update `routes_admin.py` to upload to R2
+   - Update `routes_files.py` to stream from R2
+   - Update `embedding_service.py` to download from R2 before embedding
 
-9. **Serve frontend from FastAPI**
-   - Add `StaticFiles` mount in `main.py` for `frontend/dist/`
-   - Add catch-all SPA route so `/chat`, `/admin`, etc. work on refresh
+9. **Fix in-memory state (`file_tools.py`)**
+   - The `_session_files` dict is lost on restart
+   - File content is already in chat history — update agent tools to read from `SQLChatMessageHistory`
 
-10. **Re-upload documents**
-    - Delete old `faiss_index/` directory (incompatible embeddings)
-    - Upload documents via admin endpoint → stored in R2 → embedded into Neon pgvector
+10. **Serve frontend from FastAPI**
+    - Add `StaticFiles` mount in `main.py` for `frontend/dist/`
+    - Add catch-all SPA route for client-side routing
 
-11. **Deploy**
-    - Host FastAPI app on Render (free tier) or Fly.io (free tier)
-    - Set all env vars in deployment dashboard
-    - Set up cron-job.org ping to prevent Render sleep
-    - No local Ollama, no local FAISS, no local SQLite needed
+11. **Configure deployment**
+    - Create `Dockerfile` (multi-stage: node build → python runtime)
+    - Create `render.yaml` or `fly.toml`
+    - Set env vars in dashboard: `GOOGLE_API_KEY`, `NEON_DATABASE_URL`, `GROQ_API_KEY`, `SECRET_KEY`, `R2_*`, `CORS_ORIGIN`
+
+12. **Re-upload documents**
+    - Delete old `faiss_index/` directory
+    - Upload via admin endpoint → stored in R2 → embedded into Neon pgvector
+
+13. **Deploy & monitor**
+    - Deploy on Render free tier
+    - Set up cron-job.org (free) to ping every 10 min
+    - No local Ollama, FAISS, or SQLite needed
 
 ---
 
@@ -371,7 +404,7 @@ If you ever need to scale beyond free limits:
 | Groq 1,000 req/day limit for agentic chat | Use `llama-3.1-8b-instant` for simpler turns, save 70B for complex legal reasoning |
 | ~~Groq doesn't support `with_structured_output()`~~ ✅ | `_invoke_parse_json()` uses `response_format="json_object"` + manual `json.loads()` — no OpenAI needed |
 | Gemini free tier (1,500 req/day) reached | Use `text-embedding-3-small` (OpenAI) or `gte-large` (HuggingFace in-process) as emergency fallback |
-| Neon 0.5 GB storage limit with vectors + app data | Each 1024-dim vector ≈ 4 KB. 0.5 GB ≈ 125K vectors. With app overhead (~50 MB), still fits ~100 law books |
+| Neon 0.5 GB storage limit with vectors + app data | Each 768-dim vector ≈ 3 KB. 0.5 GB ≈ 160K vectors. With app overhead (~50 MB), still fits ~130 law books |
 | Neon scale-to-zero cold start (5 min idle) | First request after idle adds ~1-2s latency. Fine for portfolio/demo |
 | Rate limit 429 from Groq | Implement exponential backoff + request queue in the agent |
 | Render free tier ephemeral filesystem | Uploaded files go to R2, not local disk — survives restarts |
@@ -380,3 +413,4 @@ If you ever need to scale beyond free limits:
 | Multi-worker file state inconsistency | `_session_files` is per-process. See above — read from persistent history instead |
 | `@retry_on_lock` catches wrong error on PostgreSQL | Remove decorator (PostgreSQL handles concurrency natively) or adapt for `serialization_failure` |
 | `load_dotenv()` in multiple files (auth.py, main.py) | Harmless but redundant. Keep only in `main.py` |
+| No API spend protection built in | Implement per-user rate limiter (20 req/hr) + global limiter (50 req/5min). Returns HTTP 429 with clear message. See "Usage Controls" section above. |
