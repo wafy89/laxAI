@@ -1,5 +1,5 @@
-"""AI database models (chat sessions, conversation summaries, user facts)."""
-from sqlalchemy import Column, String, DateTime, Text, Boolean, UniqueConstraint
+"""AI database models (chat sessions, conversation summaries, user facts, token usage, app config)."""
+from sqlalchemy import Column, String, DateTime, Text, Boolean, Integer, Float, UniqueConstraint
 from datetime import datetime
 import uuid
 
@@ -60,3 +60,28 @@ class SessionFactExclusion(Base):
     __table_args__ = (
         UniqueConstraint("session_id", "fact_id", name="uq_session_fact_exclusion"),
     )
+
+
+class TokenUsage(Base):
+    """Token usage record per LLM call."""
+    __tablename__ = "token_usage"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
+    user_id = Column(String, nullable=False, index=True)
+    session_id = Column(String, nullable=True, index=True)
+    model = Column(String, nullable=False)
+    call_type = Column(String, nullable=False, index=True)
+    prompt_tokens = Column(Integer, nullable=False, default=0)
+    completion_tokens = Column(Integer, nullable=False, default=0)
+    total_tokens = Column(Integer, nullable=False, default=0)
+    cost = Column(Float, nullable=False, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class AppConfig(Base):
+    """Admin-settable application configuration."""
+    __tablename__ = "app_config"
+
+    key = Column(String, primary_key=True)
+    value = Column(String, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -1,10 +1,8 @@
 """Agentic chat service that runs alongside the legacy AI flow."""
 import json
-import os
 from typing import Any
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
+from langchain_core.messages import AIMessage, HumanMessage
 
 from ai_engine.agent.core.main_agent import (
     create_legal_assistant_agent,
@@ -24,12 +22,9 @@ from ai_engine.services.langfuse_service import (
     build_langfuse_runnable_config,
     create_chat_trace
 )
+from ai_engine.services.llm_factory import get_chat_llm
 
-_agentic_llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
-    temperature=0.7,
-    api_key=os.getenv("GROQ_API_KEY"),
-)
+_agentic_llm = get_chat_llm()
 _agent_executor = create_legal_assistant_agent(_agentic_llm)
 
 
@@ -80,12 +75,14 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
         answer, citations, needs_more_info, needed_info, rag_used = await run_legal_assistant_agent(
             agent_executor=_agent_executor,
             user_id=user_id,
+            session_id=session_id,
             user_prompt=prompt.strip(),
             chat_history=context_messages,
             stored_summary=stored_summary,
             file_context=file_context,
             followup_to_needed_info=followup_to_needed_info,
             needed_info_from_prev=needed_info_from_prev,
+            model_name=_agentic_llm.model_name,
             invoke_config=build_langfuse_runnable_config(
                 mode="agentic",
                 user_id=user_id,

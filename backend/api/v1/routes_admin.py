@@ -1,7 +1,9 @@
 import hashlib
 import os
+from datetime import datetime
 
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, status
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_admin_user
@@ -10,6 +12,11 @@ from backend.db.api.sqlite import get_db
 from backend.services.embedding_service import existing_record_response, embed_in_background, delete_vector_embeddings
 
 router = APIRouter(tags=["admin"])
+
+
+class ModelUpdateRequest(BaseModel):
+    chat_model: str | None = None
+    extractor_model: str | None = None
 
 # Create uploads directory if it doesn't exist
 UPLOAD_DIR = os.path.abspath("uploads")
@@ -242,3 +249,50 @@ async def backfill_facts(
         "message": f"Backfilled facts for {len(results)} users",
         "details": results,
     }
+
+
+@router.get("/cost-summary")
+async def get_cost_summary(
+        year: int | None = Query(default=None),
+        month: int | None = Query(default=None),
+        current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Get token cost summary. Optional year/month filter for monthly view."""
+    from ai_engine.services.cost_tracker import get_cost_summary, get_monthly_cost
+
+    now = datetime.utcnow()
+    y = year or now.year
+    m = month or now.month
+
+    monthly = get_monthly_cost(y, m)
+    summary = get_cost_summary()
+
+    return {
+        **summary,
+        "this_month": monthly,
+    }
+
+
+@router.get("/models")
+async def get_models(
+        current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Get currently active model names."""
+    from ai_engine.services.llm_factory import get_active_models
+    return get_active_models()
+
+
+@router.put("/models")
+async def update_models(
+        body: ModelUpdateRequest,
+        current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Update model names and reload LLMs."""
+    from ai_engine.services.llm_factory import set_active_model, get_active_models
+
+    if body.chat_model:
+        set_active_model("chat", body.chat_model)
+    if body.extractor_model:
+        set_active_model("extractor", body.extractor_model)
+
+    return get_active_models()

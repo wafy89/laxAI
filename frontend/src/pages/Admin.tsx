@@ -3,9 +3,19 @@ import { Navigate } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { UploadedFilesCard } from '../components/admin/UploadedFilesCard';
 import { UploadModal } from '../components/admin/UploadModal';
+import { CostDashboard } from '../components/admin/CostDashboard';
+import { EmbeddingStatus } from '../components/admin/EmbeddingStatus';
 import * as adminApi from '../api/admin';
 import type { UploadedFileInfo } from '../types';
 import { useAuth } from '../contexts/AuthContext';
+
+type TabKey = 'tracking' | 'upload' | 'embedding';
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'tracking', label: 'Tracking' },
+  { key: 'upload', label: 'File Upload' },
+  { key: 'embedding', label: 'Embedding Status' },
+];
 
 export function Admin() {
   const { user } = useAuth();
@@ -16,6 +26,7 @@ export function Admin() {
 }
 
 function AdminDashboard() {
+  const [activeTab, setActiveTab] = useState<TabKey>('tracking');
   const [files, setFiles] = useState<UploadedFileInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,12 +37,12 @@ function AdminDashboard() {
 
   useEffect(() => {
     mountedRef.current = true;
-    fetchFiles();
+    if (activeTab === 'upload') fetchFiles();
     return () => {
       mountedRef.current = false;
       clearTimeout(refreshTimerRef.current);
     };
-  }, []);
+  }, [activeTab]);
 
   async function fetchFiles() {
     if (!mountedRef.current) return;
@@ -56,25 +67,54 @@ function AdminDashboard() {
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-4xl px-6 py-6">
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-semibold text-neutral-100">Admin Dashboard</h1>
-            <p className="mt-1 text-sm text-neutral-500">Manage documents and vector store</p>
-          </div>
-          <Button onClick={() => setShowUploadModal(true)}>
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/>
-            </svg>
-            Upload Document
-          </Button>
+        <div className="mb-6">
+          <h1 className="text-xl font-semibold text-neutral-100">Admin Dashboard</h1>
+          <p className="mt-1 text-sm text-neutral-500">Manage documents, tracking, and vector store</p>
         </div>
 
-        <UploadedFilesCard
-          files={files}
-          loading={loading}
-          error={error}
-          onRefresh={fetchFiles}
-        />
+        <div className="mb-6 border-b border-neutral-800">
+          <nav className="flex gap-6" role="tablist">
+            {TABS.map((tab) => (
+              <button
+                key={tab.key}
+                role="tab"
+                aria-selected={activeTab === tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`pb-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
+                  activeTab === tab.key
+                    ? 'border-cyan-500 text-cyan-400'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-300 hover:border-neutral-600'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {activeTab === 'tracking' && <CostDashboard />}
+
+        {activeTab === 'upload' && (
+          <>
+            <div className="mb-4 flex justify-end">
+              <Button onClick={() => setShowUploadModal(true)}>
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4"/>
+                </svg>
+                Upload Document
+              </Button>
+            </div>
+
+            <UploadedFilesCard
+              files={files}
+              loading={loading}
+              error={error}
+              onRefresh={fetchFiles}
+            />
+          </>
+        )}
+
+        {activeTab === 'embedding' && <EmbeddingStatus />}
       </div>
 
       <UploadModal

@@ -100,3 +100,8 @@ Key quirks:
 - `langchain_classic` import in `main_agent.py` → use `langchain` instead
 - FAISS index at `faiss_index/`; uploads at `uploads/` (both gitignored)
 - Error mapping in chat router: Groq API errors → HTTP 503/429/500/502
+
+## TODOs
+
+- **TODO: Fix total chunks when changing embedding models.** Currently hardcoded for bge-m3 (1024-dim). If switching to a different embedding model, recalculate `vector_size` in `PGVectorStore` creation and update the per-chunk storage math in `docs/cloud-migration-plan.md`. The `backend/services/embedding_service.py:96-104` FAISS rebuild logic also needs the dimension updated.
+- **TODO: Add token cost tracking for cloud embedding API** if ever switched from local Ollama. Cloud APIs return token counts in their response — add `record_usage()` call in the embedding pipeline.

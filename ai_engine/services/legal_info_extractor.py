@@ -1,21 +1,14 @@
 """Background legal-info extractor. Runs per-exchange, updates user summary + facts."""
-import os
 
 from langchain_core.messages import HumanMessage
-from langchain_groq import ChatGroq
 
 from ai_engine.services.fact_service import extract_facts_from_exchange
 from ai_engine.services.summarization_service import (
     get_or_create_summary,
     update_summary,
 )
-
-_extractor_llm = ChatGroq(
-    model="llama-3.1-8b-instant",
-    temperature=0,
-    api_key=os.getenv("GROQ_API_KEY"),
-    timeout=30,
-)
+from ai_engine.services.llm_factory import get_extractor_llm
+from ai_engine.services.cost_tracker import record_usage
 
 _EXTRACTION_PROMPT = """You are a conversation summarizer. Given the existing summary and a new chat exchange, update the summary which has three sections:
 
@@ -64,7 +57,8 @@ def update_summary_from_exchange(
             summary_model = get_or_create_summary(user_id)
             existing = summary_model.summary or ""
 
-            result = _extractor_llm.invoke([
+            extractor_llm = get_extractor_llm()
+            result = extractor_llm.invoke([
                 HumanMessage(
                     content=_EXTRACTION_PROMPT.format(
                         existing_summary=existing,
@@ -73,6 +67,7 @@ def update_summary_from_exchange(
                     )
                 )
             ])
+            record_usage(user_id, session_id or "", extractor_llm.model_name, result, "summary_extract")
             updated = result.content.strip()
             if updated and updated != existing:
                 update_summary(user_id, updated, last_message_id="")

@@ -1,10 +1,10 @@
 # Cloud Migration Plan: Free & Deployable AI Stack
 
-> **Status update (Jun 2026):** LLM + structured output migration to Groq is **complete**. Gemini embedding-001 has been chosen as the embedding provider. This doc tracks the remaining cloud migration: embeddings, database, vector store, file storage, and hosting.
+> **Status update (Jun 2026):** LLM + structured output migration to Groq is **complete**. Embeddings stay on **Ollama (bge-m3)** running on the same VM as the app — no cloud embedding API needed. This doc tracks the remaining cloud migration: database, vector store, file storage, and hosting.
 
-## Do I still need a vector DB when using cloud embeddings?
+## Do I still need a vector DB when using local embeddings?
 
-**Yes.** Cloud embedding APIs (Cohere, OpenAI, etc.) only convert text → vector. You still need:
+**Yes** — even if Ollama runs on the same machine, you still need:
 
 1. **Storage** — to persist the document chunks alongside their vectors
 2. **Indexing** — to build a searchable index (ANN/HNSW/IVFFlat) for fast retrieval
@@ -19,14 +19,19 @@ All three are what a vector database does. The good news: with **pgvector** (a P
 | Component | Before (local) | After (cloud) | Free Tier |
 |-----------|----------------|---------------|-----------|
 | **LLM** | OpenAI GPT-4o-mini (key expires) | **Groq** — Llama 3.3 70B ✅ | 30 RPM, 1,000 RPD, no CC |
-| **Embeddings** | Ollama bge-m3 (local setup) | **Google Gemini** — embedding-001 | 1,500 req/day, 1,500 req/min, truly free no CC |
+| **Embeddings** | Ollama bge-m3 (local setup) | **Ollama bge-m3** on same cloud VM | $0 — runs on the same compute as the app |
 | **SQL DB** | SQLite (two files: api.db, ai.db) | **Neon** PostgreSQL (single instance) | 0.5 GB, 100 CU-hr/mo, no CC |
 | **Vector DB** | FAISS (local filesystem) | **Neon pgvector** (same DB as SQL) | Included in free plan |
 | **File Storage** | Local `/uploads/` dir | **Cloudflare R2** | 10 GB, no CC |
 | **Frontend** | Vite dev server | **FastAPI serves `frontend/dist/`** | Same service as backend |
-| **Hosting** | Local machine | **Render** / **Fly.io** | Free tier available |
+| **Hosting** | Local machine | **Oracle Cloud free tier** (4 ARM cores, 24GB RAM) | Always-on, no sleep, no CC |
 
-**No credit cards required for any service.** Groq, Gemini, and Neon require no payment info to sign up.
+**No credit cards required for any service.** Groq, Neon, and Cloudflare require no payment info to sign up.
+
+> **Note on hosting choice:** Oracle Cloud's free tier (4 ARM cores, 24GB RAM) is preferred over Render free tier because:
+> - Render sleeps after 15 min idle (30s cold start)
+> - Render doesn't allow installing Ollama alongside the app
+> - Oracle Cloud gives you full VM control to run both FastAPI + Ollama
 
 ---
 
@@ -34,7 +39,7 @@ All three are what a vector database does. The good news: with **pgvector** (a P
 
 ### Will the frontend be hosted alongside the backend?
 
-✅ DECIDED — **Option A: FastAPI serves the frontend.** Single deployment on Render — one service, one domain. Simpler to deploy and manage.
+✅ DECIDED — **Option A: FastAPI serves the frontend.** Single deployment on one VM — one service, one domain. Simpler to deploy and manage.
 
 ### Will the files I upload for RAG fit in the free tier space?
 
@@ -45,12 +50,17 @@ All three are what a vector database does. The good news: with **pgvector** (a P
 | Neon free tier | 512 MB (0.5 GB) |
 | App data (users, auth, chat history, summaries) | ~30-50 MB |
 | Remaining for documents + vectors | ~460 MB |
-| Avg cost per chunk (1024-dim vector + text + metadata + index overhead) | ~6 KB |
+| Avg cost per chunk (bge-m3 1024-dim vector + text + metadata + index overhead) | ~6 KB |
 | Total chunk capacity | ~75,000 chunks |
 | Chunks per typical 500-page German law book | ~200-500 |
 | Law books that fit in free tier | ~150-375 |
 
-**One catch: uploaded source files.** The original PDFs/TXTs are stored locally in `/uploads/` — that won't survive on Render's ephemeral filesystem (deletes on restart). ✅ DECIDED — **Cloudflare R2** (10 GB free, no CC).
+> **⚠️ TODO when switching embedding models:** If you ever switch from bge-m3 (1024-dim) to a different embedding model, recalculate `vector_size` and the chunk capacity math. The dimension change affects:
+> - `PGVectorStore` creation in `vector_store.py` (must match the new model's output dimension)
+> - per-chunk storage cost (lower dim = more chunks fit in free tier)
+> - FAISS index recreation (must re-embed all documents with the new model)
+
+**One catch: uploaded source files.** The original PDFs/TXTs are stored locally in `/uploads/` — that won't survive on VM restart if stored locally. ✅ DECIDED — **Cloudflare R2** (10 GB free, no CC).
 
 For a portfolio project with ~10-20 uploaded documents (PDFs), R2's free tier is more than enough.
 
@@ -69,15 +79,18 @@ For a portfolio project with ~10-20 uploaded documents (PDFs), R2's free tier is
 | LangChain package | `langchain-groq` → `ChatGroq` |
 | Env var | `GROQ_API_KEY` |
 
-### Gemini (Embeddings)
+### Ollama (Embeddings) — stays on same VM
 
 | Detail | Value |
 |--------|-------|
-| Signup | aistudio.google.com — no credit card |
-| Recommended model | `models/embedding-001` (768-dim, multilingual) |
-| Free rate limits | 1,500 req/day, genuinely free (no trial expiry) |
-| LangChain package | `langchain-google-genai` → `GoogleGenerativeAIEmbeddings` |
-| Env var | `GOOGLE_API_KEY` |
+| Setup | `apt install ollama && ollama pull bge-m3` on the cloud VM |
+| Model | `bge-m3` (1024-dim, multilingual, strong on German) |
+| Cost | $0 — runs on the same compute as the FastAPI app |
+| Rate limits | None (local inference) |
+| Latency | ~10-30ms (same machine, no network hop) |
+| LangChain package | `langchain-ollama` → `OllamaEmbeddings` ✅ already installed |
+| Env var | `OLLAMA_BASE_URL=http://localhost:11434` (already set) |
+| Code change needed | **None** — `vector_store.py` already uses `OllamaEmbeddings` |
 
 ### Neon (PostgreSQL + pgvector)
 
@@ -94,11 +107,11 @@ For a portfolio project with ~10-20 uploaded documents (PDFs), R2's free tier is
 ## Data Flow After Migration
 
 ```
-User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
+User → FastAPI app serves frontend/dist/ (hosted on Oracle Cloud free VM)
       ↓
-  Groq API (LLM inference)
+  Groq API (LLM inference — cloud API)
       ↓
-  Gemini API (text → vector embeddings, 768-dim)
+  Ollama bge-m3 (text → vector embeddings, 1024-dim — localhost:11434 on same VM)
       ↓
   Cloudflare R2 (uploaded PDF/TXT source files — 10 GB free)
       ↓
@@ -122,15 +135,14 @@ User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
 | `ai_engine/services/ai_service.py:410-412` | `is_ai_configured()` → `GROQ_API_KEY` |
 | All `ai_service.py` structured output calls | Replaced `with_structured_output()` with `_invoke_parse_json()` — manual JSON parsing via `llm.invoke(prompts, response_format={"type": "json_object"})` + `json.loads()`. Works with any provider, no OpenAI dependency. |
 
-### 2. Embedding Provider Swap (Ollama → Gemini) ✅ DECIDED
+### 2. Embeddings — No Change Needed 🟢
 
-| File | Change |
-|------|--------|
-| `ai_engine/db/vector_store.py:4-5` | Replace `from langchain_ollama import OllamaEmbeddings` with `from langchain_google_genai import GoogleGenerativeAIEmbeddings` |
-| `ai_engine/db/vector_store.py:12-17` | `get_embeddings_model()` returns `GoogleGenerativeAIEmbeddings(model="models/embedding-001")` |
-| `requirements.txt` | Add `langchain-google-genai`; remove `langchain-ollama` |
-| `.env.example` | Remove `OLLAMA_BASE_URL`; add `GOOGLE_API_KEY` |
-| `vector_size` throughout | Gemini outputs **768-dim** (not 1024) — update `PGVectorStore` creation and any vector size references |
+| Decision | Detail |
+|----------|--------|
+| Keep Ollama? | ✅ Yes — stays on the same cloud VM (no extra cost) |
+| Code change? | **None** — `vector_store.py` already uses `OllamaEmbeddings(model="bge-m3")` |
+| Config change? | Just ensure `OLLAMA_BASE_URL=http://localhost:11434` in `.env` on the cloud VM |
+| Additional step | Install Ollama on the cloud VM: `apt install ollama && ollama pull bge-m3` |
 
 ### 3. Vector Store Swap (FAISS → PGVectorStore)
 
@@ -139,6 +151,8 @@ User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
 | `ai_engine/db/vector_store.py` | Replace all FAISS functions with `PGVectorStore` + `PGEngine` from `langchain_postgres` |
 | `ai_engine/services/rag_service.py:9,150-154` | Replace `get_documents_store()`/`save_documents_store()` with `PGVectorStore.add_documents()` |
 | `backend/services/embedding_service.py:78-109` | Replace FAISS rebuild logic with `DELETE FROM document_embeddings WHERE file_id = ?` |
+
+> **Vector dimension:** bge-m3 outputs **1024-dim** vectors. When creating `PGVectorStore`, use `vector_size=1024`.
 
 ### 4. SQL Database Swap (SQLite → Neon PostgreSQL)
 
@@ -161,7 +175,7 @@ User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
 | `backend/services/file_storage.py` | **New module:** upload/download/delete from R2 via boto3 (S3-compatible API) |
 | `backend/api/v1/routes_files.py` | Fetch file from R2 instead of local filesystem |
 | `backend/api/v1/routes_admin.py` | Upload files to R2 instead of `/uploads/` |
-| `backend/services/embedding_service.py` | Download from R2 → embed → store vectors in pgvector |
+| `backend/services/embedding_service.py` | Download from R2 → embed via Ollama → store vectors in pgvector |
 | `.env.example` | Add `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` |
 
 ### 6. Frontend Serving (FastAPI mounts built frontend)
@@ -175,8 +189,8 @@ User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
 
 | File | Change |
 |------|--------|
-| `.env.example` | Add `GOOGLE_API_KEY`, `NEON_DATABASE_URL`, `R2_*`, `CORS_ORIGIN`; remove `OPENAI_API_KEY`, `OLLAMA_BASE_URL`, `LANGFUSE_*` |
-| `requirements.txt` | Add `langchain-google-genai`, `langchain-postgres`, `psycopg2-binary`, `boto3`; remove `langchain-ollama`, `faiss-cpu` |
+| `.env.example` | Add `NEON_DATABASE_URL`, `R2_*`, `CORS_ORIGIN`; remove `OPENAI_API_KEY`, `LANGFUSE_*`; keep `OLLAMA_BASE_URL` |
+| `requirements.txt` | Add `langchain-postgres`, `psycopg2-binary`, `boto3`; remove `faiss-cpu` (keep `langchain-ollama`) |
 
 ### 8. Health/Config Check
 
@@ -186,11 +200,28 @@ User → FastAPI app serves frontend/dist/ (hosted on Render free tier)
 
 ---
 
+## Token Cost Tracking — Per Scope
+
+The app already tracks token usage for **Groq LLM calls**. When migrating to cloud, some scopes may add costs — track them appropriately:
+
+| Scope | Cost in Cloud? | Tracked Now? | Action |
+|-------|---------------|-------------|--------|
+| **LLM** (Groq) | ✅ per-token | ✅ Already tracked via `record_usage` | No change |
+| **Embeddings** (Ollama) | ❌ $0 (local on VM) | ❌ Not needed | No action — local inference costs nothing |
+| **Vector store** (pgvector) | ✅ included in Neon free tier | ❌ Not token-based | No action — covered by Neon's free CU-hours |
+| **File storage** (R2) | ✅ per-GB/request | ❌ Not token-based | Track via R2 dashboard, not `TokenUsage` model |
+| **DB** (Neon) | ✅ per-hour (CU) | ❌ Not token-based | Use Neon dashboard, not `TokenUsage` model |
+| **Embeddings** → **Cloud API** (future switch) | ✅ per-token | ❌ Not yet | Add `record_usage` then — cloud APIs return token counts in response |
+
+> **Rule of thumb:** The existing `TokenUsage` model is designed for **LLM token costs** (prompt + completion). For non-token costs (storage, DB compute, API calls), use the provider's built-in monitoring instead — or add a separate `CostLog` table later if needed.
+
+---
+
 ## Additional Migration Concerns
 
-### Multi-Process State (Critical for Render/Fly.io)
+### Multi-Process State (Critical for Oracle VM / Render)
 
-**`ai_engine/agent/tools/file_tools.py`** stores uploaded file content in a module-level dict `_session_files`. This is in-memory per process. On Render/Fly.io with multiple workers (or after a restart), this state is lost.
+**`ai_engine/agent/tools/file_tools.py`** stores uploaded file content in a module-level dict `_session_files`. This is in-memory per process. On a VM with multiple workers (or after a restart), this state is lost.
 
 **Fix:** Move file content to a persistent store:
 - Store in the chat session's message history (prepended to user message, which is already persisted in SQL via `SQLChatMessageHistory`)
@@ -203,7 +234,7 @@ The current code already prepends `[Uploaded File Content]\n{file_context}\n\n[U
 
 Currently `allow_origins=["*"]` in `main.py:32`. For production with Option A (FastAPI serves frontend), the frontend and backend are on the same origin, so CORS can be tightened:
 ```python
-allow_origins=[os.getenv("CORS_ORIGIN", "https://your-app.onrender.com")]
+allow_origins=[os.getenv("CORS_ORIGIN", "https://your-app.oraclecloud.com")]
 ```
 For Option B (separate frontend/backend), keep wide-open but restrict to the frontend domain.
 
@@ -223,15 +254,31 @@ With 1,000 req/day limit at Groq:
 - Use `llama-3.1-8b-instant` (faster, no rate limit difference) for non-legal queries
 - The agent's `search_german_legal_documents` tool is the main driver of multi-step chains
 
+### Ollama on the Cloud VM
+
+Installation steps for the Oracle Cloud free VM:
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+ollama pull bge-m3
+systemctl enable ollama  # auto-start on boot
+```
+
+Expected resource usage:
+- bge-m3 model size: ~1.2 GB disk
+- RAM usage while serving: ~500 MB
+- CPU usage: low (embedding is typically infrequent — only on admin file upload)
+
+The Oracle Cloud free tier (4 ARM cores, 24GB RAM) handles this comfortably.
+
 ### Cold Start Times
 
 | Service | Cold Start | Mitigation |
 |---------|-----------|------------|
-| **Render free tier** | ~30s after 15 min idle | Use cron-job.org (free) to ping every 10 min |
+| **Oracle Cloud VM** | ~0s (always-on) | No mitigation needed — VM runs 24/7 on free tier |
 | **Neon scale-to-zero** | ~1-2s after 5 min idle | First query of the session adds latency |
-| **Fly.io free tier** | ~500ms (always-on for first 3 VMs) | Better cold start but fewer free resources |
+| **Ollama on VM** | ~2-3s if model not cached | bge-m3 stays in RAM after first load |
 
-Render's free sleep behavior is the biggest UX issue. For a demo, it's acceptable — there's always an initial 30s wait.
+Unlike Render, Oracle Cloud's free tier does NOT sleep — no 30s cold start.
 
 ### `@retry_on_lock` Decorator
 
@@ -243,20 +290,20 @@ After migration to PostgreSQL:
 
 ### Usage Controls (Rate Limiting & Spend Protection)
 
-None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier — they just return 429 errors (or in Groq's case, the 1,000 req/day limit is a soft cap that can burst). To avoid surprises:
+None of the free APIs (Groq, Neon) auto-stop you if you exceed their free tier — they just return 429 errors. To avoid surprises:
 
 **What to implement before public deployment:**
 
 | API | Limit | Protection Strategy |
 |-----|-------|--------------------|
 | **Groq** (LLM) | 30 RPM, ~1,000 req/day | Per-user rate limiter: max **20 req/hr** per user (allows ~20 conversations/day). Global: max **50 req/5min** across all users. Agentic calls count more (up to 10 sub-calls per user message). |
-| **Gemini** (embeddings) | 1,500 req/day | Embeddings only run on admin file upload, not on user chat — low risk. Cap at **50 uploads/day** globally. |
+| **Ollama** (embeddings) | None (local) | No rate limit needed — runs on localhost |
 | **Neon** (DB) | 100 CU-hr/mo | No action needed — Neon suspends the DB when compute hours run out (graceful degradation, no charges). |
 | **Cloudflare R2** | 10 GB storage | No action needed — 10 GB is plenty for a portfolio. |
 
 **Implementation approach:**
 
-1. **Add `backend/services/rate_limiter.py`** — simple in-memory token bucket per user (resets on restart, which is fine for a portfolio). For production, use Redis, but in-memory is sufficient for Render's single-process free tier.
+1. **Add `backend/services/rate_limiter.py`** — simple in-memory token bucket per user (resets on restart, which is fine for a portfolio). For production, use Redis, but in-memory is sufficient for single-process deployment.
 
    ```python
    from collections import defaultdict
@@ -292,8 +339,6 @@ None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier
 
 3. **Wire into chat routes** — add `Depends(rate_limit)` to `POST /api/v1/chat/` and `POST /api/v1/chat/agentic`.
 
-4. **Gemini embedding protection** — add check in `routes_admin.py` upload endpoint: reject if `global_limiter` for `"embedding"` key exceeds 50/day.
-
 **Graceful degradation when limits hit:**
 - Return HTTP 429 with a clear message: "You've reached the free tier limit. Try again in X minutes."
 - Do NOT silently fail or return bad responses — the frontend already handles 4xx errors via Axios interceptor.
@@ -301,28 +346,30 @@ None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier
 **Why not just rely on API-level 429s?**
 - Groq's 1,000 req/day is shared across all users — one heavy user could drain the entire daily budget
 - Per-user limits ensure fair sharing and prevent one person from taking down the service
-- In-memory limits reset on server restart, which is acceptable for a portfolio (Render scales to zero anyway)
 
 ---
 
 ## Migration Steps (in order)
 
-1. **Install dependencies**
-   ```bash
-   pip install langchain-google-genai langchain-postgres psycopg2-binary boto3
-   pip uninstall langchain-ollama faiss-cpu  # remove local-only packages
-   ```
+1. **Set up Oracle Cloud free VM**
+   - Sign up at oracle.com/cloud/free — no credit card
+   - Create an Ampere A1 instance (4 ARM cores, 24GB RAM)
+   - Set up SSH and install Python + dependencies
 
-2. **Set up Neon**
+2. **Install Ollama on the VM**
+   ```bash
+   curl -fsSL https://ollama.com/install.sh | sh
+   ollama pull bge-m3
+   systemctl enable ollama
+   ```
+   - Verify: `ollama list` shows bge-m3
+   - Test: `curl http://localhost:11434/api/embeddings -d '{"model":"bge-m3","prompt":"test"}'`
+
+3. **Set up Neon**
    - Sign up at neon.com — no credit card
    - Create a project
    - Copy the connection string (`postgresql://user:pass@ep-xxx.us-east-2.aws.neon.tech/dbname`)
    - Enable pgvector: `CREATE EXTENSION vector;`
-
-3. **Set up Gemini**
-   - Sign up at aistudio.google.com — no credit card
-   - Generate an API key
-   - Set `GOOGLE_API_KEY` in `.env`
 
 4. **Set up Cloudflare R2** (for uploaded file storage)
    - Sign up at cloudflare.com — no credit card
@@ -330,9 +377,11 @@ None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier
    - Generate API token with read/write permissions
    - Add env vars: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
 
-5. **Swap embedding model (Ollama → Gemini)**
-   - `ai_engine/db/vector_store.py` — `OllamaEmbeddings` → `GoogleGenerativeAIEmbeddings`
-   - Test that `get_embeddings_model().embed_query("test")` works
+5. **Install cloud dependencies**
+   ```bash
+   pip install langchain-postgres psycopg2-binary boto3
+   pip uninstall faiss-cpu  # remove local-only
+   ```
 
 6. **Replace SQLite → PostgreSQL**
    - Create a shared `backend/db/engine.py` with PostgreSQL + `psycopg2`
@@ -344,9 +393,9 @@ None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier
 
 7. **Replace FAISS → PGVectorStore**
    - Rewrite `ai_engine/db/vector_store.py`:
-     - `get_embeddings_model()` returns `GoogleGenerativeAIEmbeddings`
+     - `get_embeddings_model()` stays as `OllamaEmbeddings(model="bge-m3")`
      - `PGEngine.from_connection_string(url=NEON_DATABASE_URL)` creates the pool
-     - `PGVectorStore.create(engine=engine, table_name="document_embeddings", embedding_service=embedding, vector_size=768)` — Gemini is 768-dim
+     - `PGVectorStore.create(engine=engine, table_name="document_embeddings", embedding_service=embedding, vector_size=1024)` — bge-m3 is 1024-dim
    - `embedding_service.py` — delete via `DELETE FROM document_embeddings WHERE file_id = ?`
 
 8. **Replace local file storage → R2**
@@ -365,17 +414,17 @@ None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier
 
 11. **Configure deployment**
     - Create `Dockerfile` (multi-stage: node build → python runtime)
-    - Create `render.yaml` or `fly.toml`
-    - Set env vars in dashboard: `GOOGLE_API_KEY`, `NEON_DATABASE_URL`, `GROQ_API_KEY`, `SECRET_KEY`, `R2_*`, `CORS_ORIGIN`
+    - Create systemd service file for auto-restart
+    - Set env vars: `NEON_DATABASE_URL`, `GROQ_API_KEY`, `SECRET_KEY`, `R2_*`, `OLLAMA_BASE_URL`, `CORS_ORIGIN`
 
 12. **Re-upload documents**
     - Delete old `faiss_index/` directory
-    - Upload via admin endpoint → stored in R2 → embedded into Neon pgvector
+    - Upload via admin endpoint → stored in R2 → embedded via Ollama → stored in Neon pgvector
 
 13. **Deploy & monitor**
-    - Deploy on Render free tier
-    - Set up cron-job.org (free) to ping every 10 min
-    - No local Ollama, FAISS, or SQLite needed
+    - Deploy on Oracle Cloud VM
+    - Set up systemd to auto-restart the FastAPI service
+    - No local SQLite, FAISS, or separate embedding service needed
 
 ---
 
@@ -383,16 +432,16 @@ None of the free APIs (Groq, Gemini) auto-stop you if you exceed their free tier
 
 | Service | Free Tier Cost | What You Get |
 |---------|---------------|--------------|
+| Oracle Cloud VM | $0 | 4 ARM cores, 24GB RAM, 200GB storage, always-on |
 | Groq | $0 | 1,000 req/day, 500K tokens/day |
-| Gemini | $0 | 1,500 req/day, truly free (no trial expiry) |
+| Ollama (bge-m3) | $0 | Runs on the same VM — unlimited embeddings |
 | Neon | $0 | 0.5 GB storage, 100 CU-hours |
 | Cloudflare R2 | $0 | 10 GB storage, no CC |
-| Render (hosting) | $0 | Web service, 512 MB RAM |
 | **Total** | **$0** | |
 
 If you ever need to scale beyond free limits:
+- Oracle Cloud paid: ~$10-20/mo for more powerful VM
 - Groq Developer tier: pay-as-you-go (~$0.59/1M input tokens)
-- Gemini production: pay-as-you-go (~$0.02/1K embedding requests)
 - Neon Launch: usage-based (~$15/mo typical)
 
 ---
@@ -402,15 +451,13 @@ If you ever need to scale beyond free limits:
 | Issue | Mitigation |
 |-------|-----------|
 | Groq 1,000 req/day limit for agentic chat | Use `llama-3.1-8b-instant` for simpler turns, save 70B for complex legal reasoning |
-| ~~Groq doesn't support `with_structured_output()`~~ ✅ | `_invoke_parse_json()` uses `response_format="json_object"` + manual `json.loads()` — no OpenAI needed |
-| Gemini free tier (1,500 req/day) reached | Use `text-embedding-3-small` (OpenAI) or `gte-large` (HuggingFace in-process) as emergency fallback |
-| Neon 0.5 GB storage limit with vectors + app data | Each 768-dim vector ≈ 3 KB. 0.5 GB ≈ 160K vectors. With app overhead (~50 MB), still fits ~130 law books |
+| Ollama fails to install on VM | Use Docker: `docker run -d -p 11434:11434 ollama/ollama && ollama pull bge-m3` |
+| bge-m3 RAM usage (~500MB) on VM | Oracle Cloud free tier has 24GB — plenty of headroom |
+| Neon 0.5 GB storage limit with vectors + app data | Each 1024-dim vector ≈ 6 KB. 0.5 GB ≈ 75K vectors. With app overhead (~50 MB), still fits ~130 law books |
 | Neon scale-to-zero cold start (5 min idle) | First request after idle adds ~1-2s latency. Fine for portfolio/demo |
 | Rate limit 429 from Groq | Implement exponential backoff + request queue in the agent |
-| Render free tier ephemeral filesystem | Uploaded files go to R2, not local disk — survives restarts |
-| Render free tier sleeps after 15 min inactivity | Wake-up takes ~30s on first request. Use cron-job.org free to ping every 10 min |
+| VM ephemeral filesystem on restart | Uploaded files go to R2, not local disk — survives restarts |
 | In-memory `_session_files` lost on restart | File content already persisted in chat history — update `file_tools.py` to read from history |
-| Multi-worker file state inconsistency | `_session_files` is per-process. See above — read from persistent history instead |
 | `@retry_on_lock` catches wrong error on PostgreSQL | Remove decorator (PostgreSQL handles concurrency natively) or adapt for `serialization_failure` |
 | `load_dotenv()` in multiple files (auth.py, main.py) | Harmless but redundant. Keep only in `main.py` |
 | No API spend protection built in | Implement per-user rate limiter (20 req/hr) + global limiter (50 req/5min). Returns HTTP 429 with clear message. See "Usage Controls" section above. |

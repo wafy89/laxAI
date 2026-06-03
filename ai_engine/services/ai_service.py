@@ -5,7 +5,6 @@ import re
 from typing import Any
 
 from langchain_core.messages import AIMessage
-from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 from ai_engine.prompts.prompt_builder import (
@@ -29,19 +28,17 @@ from ai_engine.services.langfuse_service import (
     create_chat_trace,
     create_rag_trace
 )
-
-# Main LLM for responses
-llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
-    temperature=0.7,
-    api_key=os.getenv("GROQ_API_KEY"),
-)
+from ai_engine.services.llm_factory import get_chat_llm
+from ai_engine.services.cost_tracker import record_usage
 
 # Invokes LLM and parses JSON response into a Pydantic model.
 # Uses Groq's JSON mode for reliable structured output.
-def _invoke_parse_json(prompts, schema_cls):
+def _invoke_parse_json(prompts, schema_cls, user_id=None, session_id=None, call_type=None):
     try:
+        llm = get_chat_llm()
         result = llm.invoke(prompts, response_format={"type": "json_object"})
+        if user_id and session_id and call_type:
+            record_usage(user_id, session_id, llm.model_name, result, call_type)
         raw = result.content if hasattr(result, 'content') else str(result)
         parsed = json.loads(raw)
         return schema_cls(**parsed)
@@ -146,7 +143,7 @@ def last_ai_requested_needed_info(messages: list[Any]) -> bool:
     return False
 
 
-def normalize_response_contract(user_prompt: str, assistant_response: str) -> NeedsInfoNormalization:
+def normalize_response_contract(user_prompt: str, assistant_response: str, user_id: str | None = None, session_id: str | None = None) -> NeedsInfoNormalization:
     """
     Normalize assistant response into the API contract:
     - Detect if response is asking for more user info before final answer.
@@ -155,6 +152,7 @@ def normalize_response_contract(user_prompt: str, assistant_response: str) -> Ne
     result = _invoke_parse_json(
         build_normalize_context(user_prompt, assistant_response),
         NeedsInfoNormalization,
+        user_id=user_id, session_id=session_id, call_type="normalize",
     )
     normalized_questions = _dedupe_items([
         q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
@@ -164,7 +162,7 @@ def normalize_response_contract(user_prompt: str, assistant_response: str) -> Ne
     return NeedsInfoNormalization()
 
 
-def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> list[str]:
+def refine_needed_info_questions(user_prompt: str, needed_info: list[str], user_id: str | None = None, session_id: str | None = None) -> list[str]:
     """
     Rewrite needed-info questions to be concrete/measurable (non-generic).
     Example: avoid "Do you meet the requirements?" and ask for exact level/value/date.
@@ -175,6 +173,7 @@ def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> li
     result = _invoke_parse_json(
         build_refine_context(user_prompt, needed_info),
         NeededInfoRefinement,
+        user_id=user_id, session_id=session_id, call_type="refine",
     )
     refined = _dedupe_items([
         q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
@@ -185,7 +184,9 @@ def refine_needed_info_questions(user_prompt: str, needed_info: list[str]) -> li
 def precheck_needed_info_intake(
         user_prompt: str,
         stored_summary: str,
-        followup_to_needed_info: bool
+        followup_to_needed_info: bool,
+        user_id: str | None = None,
+        session_id: str | None = None,
 ) -> NeedsInfoNormalization:
     """
     Pre-answer intake gate.
@@ -197,6 +198,7 @@ def precheck_needed_info_intake(
     result = _invoke_parse_json(
         build_intake_gate_context(user_prompt, stored_summary),
         NeedsInfoNormalization,
+        user_id=user_id, session_id=session_id, call_type="intake_gate",
     )
     normalized_questions = _dedupe_items([
         q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
@@ -278,11 +280,13 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             precheck = precheck_needed_info_intake(
                 user_prompt=prompt.strip(),
                 stored_summary=stored_summary,
-                followup_to_needed_info=followup_to_needed_info
+                followup_to_needed_info=followup_to_needed_info,
+                user_id=user_id,
+                session_id=session_id,
             )
 
         if precheck and precheck.needs_more_info and precheck.needed_info:
-            needed_info = refine_needed_info_questions(prompt, precheck.needed_info)
+            needed_info = refine_needed_info_questions(prompt, precheck.needed_info, user_id=user_id, session_id=session_id)
             response_for_history = (
                 f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
             )
@@ -332,10 +336,12 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             print(f"  [{i}] {role}: {preview}")
         print("=" * 80 + "\n")
 
+        chat_llm = get_chat_llm()
         if trace_config:
-            response = llm.invoke(context, config=trace_config)
+            response = chat_llm.invoke(context, config=trace_config)
         else:
-            response = llm.invoke(context)
+            response = chat_llm.invoke(context)
+        record_usage(user_id, session_id, chat_llm.model_name, response, "chat_main")
         response_text = response.content
 
         needs_more_info = False
@@ -347,24 +353,23 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             needs_more_info = True
             needed_info = extract_needed_info(response_text)
             if not needed_info:
-                normalized = normalize_response_contract(prompt, response_text)
+                normalized = normalize_response_contract(prompt, response_text, user_id=user_id, session_id=session_id)
                 if normalized.needs_more_info:
                     needed_info = normalized.needed_info
-            needed_info = refine_needed_info_questions(prompt, needed_info)
+            needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
             final_answer = build_needs_more_info_answer()
             if needed_info:
                 response_for_history = (
                     f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
                 )
         elif response_text.strip().startswith("[NEEDS_INFO]") and effective_file:
-            # File is present but LLM still needs more info — respect its judgment
             needs_more_info = True
             needed_info = extract_needed_info(response_text)
             if not needed_info:
-                normalized = normalize_response_contract(prompt, response_text)
+                normalized = normalize_response_contract(prompt, response_text, user_id=user_id, session_id=session_id)
                 if normalized.needs_more_info:
                     needed_info = normalized.needed_info
-            needed_info = refine_needed_info_questions(prompt, needed_info)
+            needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
             final_answer = build_needs_more_info_answer()
             if needed_info:
                 response_for_history = (
@@ -377,17 +382,17 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             if json_items is not None:
                 needs_more_info = True
                 needed_info = json_items
-                needed_info = refine_needed_info_questions(prompt, needed_info)
+                needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
                 final_answer = build_needs_more_info_answer()
                 response_for_history = (
                     f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
                 )
             else:
-                normalized = normalize_response_contract(prompt, response_text)
+                normalized = normalize_response_contract(prompt, response_text, user_id=user_id, session_id=session_id)
                 if normalized.needs_more_info:
                     needs_more_info = True
                     needed_info = normalized.needed_info
-                    needed_info = refine_needed_info_questions(prompt, needed_info)
+                    needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
                     final_answer = build_needs_more_info_answer()
                     response_for_history = (
                         f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"

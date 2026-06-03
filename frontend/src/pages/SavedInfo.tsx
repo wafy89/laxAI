@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import * as chatApi from '../api/chat';
 import type { Fact } from '../types';
 import { Button } from '../components/ui/Button';
-import { Card, CardContent, CardHeader } from '../components/ui/Card';
+import { Card, CardContent } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { Spinner } from '../components/ui/Spinner';
 import { clsx } from 'clsx';

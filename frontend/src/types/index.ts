@@ -103,4 +103,44 @@ export interface SessionExclusionsRequest {
   fact_ids: string[];
 }
 
+export interface CostModelBreakdown {
+  model: string;
+  cost: number;
+  tokens: number;
+  calls: number;
+}
+
+export interface CostCallTypeBreakdown {
+  call_type: string;
+  cost: number;
+  tokens: number;
+  calls: number;
+}
+
+export interface MonthlyCostDay {
+  date: string;
+  cost: number;
+  tokens: number;
+}
+
+export interface MonthlyCost {
+  total_cost: number;
+  total_tokens: number;
+  days: MonthlyCostDay[];
+}
+
+export interface CostSummary {
+  total_cost: number;
+  total_tokens: number;
+  total_calls: number;
+  by_model: CostModelBreakdown[];
+  by_call_type: CostCallTypeBreakdown[];
+  this_month: MonthlyCost;
+}
+
+export interface ActiveModels {
+  chat_model: string;
+  extractor_model: string;
+}
+
 

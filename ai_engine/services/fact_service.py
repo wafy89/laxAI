@@ -1,21 +1,14 @@
 """User fact management — CRUD, extraction, and session-scoped resolution."""
 import json
-import os
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
 
 from ai_engine.db.models import UserFact, SessionFactExclusion, ConversationSummaryModel
 from ai_engine.db.sqlite import SessionLocal, retry_on_lock
 from ai_engine.services.summarization_service import update_summary
-
-_FACT_EXTRACTOR_LLM = ChatGroq(
-    model="llama-3.1-8b-instant",
-    temperature=0,
-    api_key=os.getenv("GROQ_API_KEY"),
-    timeout=30,
-)
+from ai_engine.services.llm_factory import get_extractor_llm
+from ai_engine.services.cost_tracker import record_usage
 
 _FACT_EXTRACTION_PROMPT = """You are a fact extractor. Given the existing user facts and a new conversation exchange, produce an updated JSON array of facts.
 
@@ -205,13 +198,15 @@ def extract_facts_from_exchange(
         existing = _load_facts(user_id)
         existing_json = json.dumps(existing, ensure_ascii=False) if existing else "[]"
 
-        result = _FACT_EXTRACTOR_LLM.invoke([
+        extractor_llm = get_extractor_llm()
+        result = extractor_llm.invoke([
             HumanMessage(content=_FACT_EXTRACTION_PROMPT.format(
                 existing_facts_json=existing_json,
                 user_prompt=user_prompt,
                 ai_response=ai_response,
             ))
         ])
+        record_usage(user_id, session_id or "", extractor_llm.model_name, result, "fact_extract")
         updated_facts = json.loads(result.content.strip())
     except Exception:
         return
@@ -285,7 +280,7 @@ def delete_session_facts(session_id: str, user_id: str) -> int:
         db.close()
 
 
-def build_summary_from_facts(facts: list[dict[str, str]]) -> str:
+def build_summary_from_facts(facts: list[dict[str, str]], user_id: str = "") -> str:
     """Build a human-readable summary text from a filtered list of facts."""
     if not facts:
         return ""
@@ -296,10 +291,12 @@ def build_summary_from_facts(facts: list[dict[str, str]]) -> str:
             for f in facts
         ], ensure_ascii=False)
 
-        result = _FACT_EXTRACTOR_LLM.invoke([
+        extractor_llm = get_extractor_llm()
+        result = extractor_llm.invoke([
             SystemMessage(content=_SUMMARY_BUILDER_PROMPT),
             HumanMessage(content=f"Facts:\n{facts_json}"),
         ])
+        record_usage(user_id, "", extractor_llm.model_name, result, "fact_summary")
         return result.content.strip()
     except Exception:
         lines = []
@@ -325,20 +322,22 @@ def resolve_session_summary(user_id: str, session_id: str) -> str:
     excluded_ids = set(get_session_exclusions(session_id, user_id))
     filtered = [f for f in facts if f["id"] not in excluded_ids]
 
-    return build_summary_from_facts(filtered)
+    return build_summary_from_facts(filtered, user_id=user_id)
 
 
 def backfill_facts_from_text_summary(summary_text: str, user_id: str) -> int:
     """Extract facts from an existing text summary (one-time backfill).
     Returns the number of facts extracted."""
     try:
-        result = _FACT_EXTRACTOR_LLM.invoke([
+        extractor_llm = get_extractor_llm()
+        result = extractor_llm.invoke([
             HumanMessage(content=_FACT_EXTRACTION_PROMPT.format(
                 existing_facts_json="[]",
                 user_prompt=f"Extract facts from this existing summary:\n{summary_text}",
                 ai_response="",
             ))
         ])
+        record_usage(user_id, "", extractor_llm.model_name, result, "fact_backfill")
         facts = json.loads(result.content.strip())
     except Exception:
         return 0

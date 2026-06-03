@@ -13,6 +13,7 @@ from ai_engine.agent.tools.file_tools import _set_tool_user_id, set_uploaded_fil
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
 from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, extract_needed_info, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
+from ai_engine.services.cost_tracker import TokenUsageCallback, record_usage_from_counts
 
 
 def create_legal_assistant_agent(llm: ChatGroq) -> AgentExecutor:
@@ -55,6 +56,7 @@ def create_legal_assistant_agent(llm: ChatGroq) -> AgentExecutor:
 async def run_legal_assistant_agent(
         agent_executor: AgentExecutor,
         user_id: str,
+        session_id: str,
         user_prompt: str,
         chat_history: List[BaseMessage],
         stored_summary: str,
@@ -63,6 +65,7 @@ async def run_legal_assistant_agent(
         needed_info_from_prev: Optional[List[str]] = None,
         invoke_config: Optional[Dict[str, Any]] = None,
         is_fresh_upload: bool = False,
+        model_name: str = "llama-3.3-70b-versatile",
 ) -> Tuple[str, List[Dict[str, Any]], bool, List[str], bool]:
     """
     Runs the legal assistant agent with the given inputs and returns its processed output.
@@ -136,7 +139,23 @@ async def run_legal_assistant_agent(
         print(f"    [{i}] {role}: {preview}")
     print("=" * 80 + "\n")
 
+    usage_callback = TokenUsageCallback()
+    if invoke_config:
+        callbacks = invoke_config.get("callbacks", [])
+        callbacks.append(usage_callback)
+        invoke_config["callbacks"] = callbacks
+    else:
+        invoke_config = {"callbacks": [usage_callback]}
+
     agent_output = await agent_executor.ainvoke(agent_input_dict, config=invoke_config)
+
+    if usage_callback.prompt_tokens > 0 or usage_callback.completion_tokens > 0:
+        model = model_name
+        record_usage_from_counts(
+            user_id, session_id, model,
+            usage_callback.prompt_tokens, usage_callback.completion_tokens,
+            "chat_agentic",
+        )
 
     if agent_output is None:
         raise ValueError("Agent returned None — unexpected response from LLM provider")
