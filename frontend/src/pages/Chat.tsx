@@ -62,6 +62,15 @@ export function Chat() {
   const [facts, setFacts] = useState<Fact[]>([]);
   const [excludedFactIds, setExcludedFactIds] = useState<string[]>([]);
 
+  // Private mode state
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [privateDialogOpen, setPrivateDialogOpen] = useState(false);
+  const [privateDialogFacts, setPrivateDialogFacts] = useState<Fact[]>([]);
+  const [privateDialogLoading, setPrivateDialogLoading] = useState(false);
+  const [shouldDeleteSessionFacts, setShouldDeleteSessionFacts] = useState(true);
+  // Track which session we've already fetched facts for in this toggle flow
+  const pendingPrivateSessionRef = useRef<string | null>(null);
+
   // Load facts + exclusions when session changes (preload even before panel opens)
   useEffect(() => {
     if (!sessionId) return;
@@ -256,6 +265,13 @@ export function Chat() {
   }, []);
 
   const currentSession = sessions.find((s) => s.id === sessionId);
+
+  // Sync isPrivate from current session
+  useEffect(() => {
+    if (currentSession) {
+      setIsPrivate(currentSession.is_private ?? false);
+    }
+  }, [currentSession]);
 
   const clearChat = async () => {
     if (messages.length === 0) return;
@@ -464,39 +480,6 @@ export function Chat() {
             <Badge variant="danger">Offline</Badge>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setFactsOpen(!factsOpen)}
-            className={clsx(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors',
-              factsOpen
-                ? 'bg-accent-600/20 text-accent-400'
-                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
-            )}
-            title="Toggle facts panel"
-          >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Facts
-            {excludedFactIds.length > 0 && (
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[10px] text-amber-400">
-                {excludedFactIds.length}
-              </span>
-            )}
-          </button>
-          {messages.length > 0 && (
-          <button
-            onClick={clearChat}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
-          >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-            Clear
-          </button>
-        )}
-      </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -548,7 +531,94 @@ export function Chat() {
         needsInfo={needsInfo}
         onOpenNeedsDialog={() => setNeedsDialogOpen(true)}
         onViewFile={setPreviewFile}
-      />
+      >
+        <div className="flex items-center gap-1">
+          <button
+            onClick={async () => {
+              if (isPrivate) {
+                if (!sessionId) return;
+                try {
+                  await chatApi.toggleSessionPrivacy(sessionId, false);
+                  setSessions((prev) => prev.map((s) =>
+                    s.id === sessionId ? { ...s, is_private: false } : s
+                  ));
+                  setIsPrivate(false);
+                } catch { /* ignore */ }
+              } else {
+                if (!sessionId) return;
+                // Fetch session facts to show what will be lost
+                pendingPrivateSessionRef.current = sessionId;
+                setPrivateDialogLoading(true);
+                setPrivateDialogOpen(true);
+                try {
+                  const facts = await chatApi.getSessionFacts(sessionId);
+                  setPrivateDialogFacts(facts);
+                } catch {
+                  setPrivateDialogFacts([]);
+                } finally {
+                  setPrivateDialogLoading(false);
+                }
+              }
+            }}
+            className={clsx(
+              'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
+              isPrivate
+                ? 'bg-amber-600/20 text-amber-400'
+                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
+            )}
+            title={isPrivate ? 'Private — history auto-clears after 1h of inactivity' : 'Public — click to switch to Private'}
+          >
+            {isPrivate ? (
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24M1 1l22 22" />
+              </svg>
+            ) : (
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            )}
+            <span>{isPrivate ? 'Private' : 'Public'}</span>
+          </button>
+          <div className="h-3 w-px bg-neutral-800" />
+          <button
+            onClick={() => setFactsOpen(!factsOpen)}
+            className={clsx(
+              'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
+              factsOpen
+                ? 'bg-accent-600/20 text-accent-400'
+                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
+            )}
+            title="Toggle facts panel"
+          >
+            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span className="text-neutral-500">Facts</span>
+            {excludedFactIds.length > 0 && (
+              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500/20 text-[8px] text-amber-400">
+                {excludedFactIds.length}
+              </span>
+            )}
+          </button>
+          <div className="h-3 w-px bg-neutral-800" />
+          <button
+            onClick={clearChat}
+            className={clsx(
+              'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
+              messages.length === 0
+                ? 'text-neutral-700 cursor-not-allowed'
+                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
+            )}
+            title="Clear chat messages"
+            disabled={messages.length === 0}
+          >
+            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        </div>
+      </ChatInput>
       </div>
 
       {factsOpen && (
@@ -618,6 +688,102 @@ export function Chat() {
         onSubmit={(answers) => { setNeedsDialogOpen(false); handleFillNeededInfo(answers); }}
         onClose={() => setNeedsDialogOpen(false)}
       />
+
+      {privateDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div
+            className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl bg-neutral-900 border border-neutral-700 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-neutral-700 px-6 py-3 shrink-0">
+              <h3 className="text-sm font-semibold text-neutral-200">Switch to Private Mode</h3>
+              <button onClick={() => setPrivateDialogOpen(false)} className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <p className="text-sm text-neutral-400 leading-relaxed">
+                Your chat history will auto-clear after <strong className="text-neutral-200">1 hour of inactivity</strong>.
+                You can switch back to Public anytime to keep your data.
+              </p>
+
+              {privateDialogLoading ? (
+                <div className="flex justify-center py-6">
+                  <svg className="h-6 w-6 animate-spin text-neutral-500" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                </div>
+              ) : privateDialogFacts.length > 0 ? (
+                <>
+                  <p className="text-xs text-neutral-500">
+                    The following facts were extracted during this session and will be deleted if you proceed:
+                  </p>
+                  <div className="space-y-1 max-h-40 overflow-y-auto rounded-lg border border-neutral-800 bg-neutral-950 p-2">
+                    {privateDialogFacts.map((fact) => (
+                      <div key={fact.id} className="flex items-start gap-3 rounded-md px-2 py-1.5">
+                        <span className={clsx(
+                          'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider',
+                          fact.category === 'profile' && 'bg-brand-600/20 text-brand-400',
+                          fact.category === 'language' && 'bg-accent-600/20 text-accent-400',
+                          fact.category === 'exchange' && 'bg-neutral-700 text-neutral-400',
+                        )}>
+                          {fact.label}
+                        </span>
+                        <span className="text-xs text-neutral-400 truncate">{fact.content}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-neutral-400 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={shouldDeleteSessionFacts}
+                      onChange={(e) => setShouldDeleteSessionFacts(e.target.checked)}
+                      className="h-4 w-4 rounded border-neutral-700 bg-neutral-800 text-accent-500 focus:ring-accent-400/30"
+                    />
+                    Delete these facts along with the chat history
+                  </label>
+                </>
+              ) : (
+                <p className="text-xs text-neutral-500">No session-scoped facts to delete.</p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-neutral-700 px-6 py-3 shrink-0">
+              <button
+                onClick={() => setPrivateDialogOpen(false)}
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  if (!sessionId || !pendingPrivateSessionRef.current) return;
+                  try {
+                    if (shouldDeleteSessionFacts && privateDialogFacts.length > 0) {
+                      await chatApi.deleteSessionFacts(sessionId);
+                    }
+                    await chatApi.toggleSessionPrivacy(sessionId, true);
+                    setSessions((prev) => prev.map((s) =>
+                      s.id === sessionId ? { ...s, is_private: true } : s
+                    ));
+                    setIsPrivate(true);
+                    setPrivateDialogOpen(false);
+                    setPrivateDialogFacts([]);
+                    setShouldDeleteSessionFacts(true);
+                  } catch { /* ignore */ }
+                }}
+                className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-500 transition-colors"
+              >
+                Switch to Private
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {viewerFile && (
         <FileViewer

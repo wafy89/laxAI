@@ -30,6 +30,7 @@ class ChatSessionResponse(BaseModel):
     title: str
     created_at: datetime
     updated_at: datetime
+    is_private: bool = False
 
     class Config:
         from_attributes = True

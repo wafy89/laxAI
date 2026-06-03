@@ -196,8 +196,10 @@ def extract_facts_from_exchange(
     user_id: str,
     user_prompt: str,
     ai_response: str,
+    session_id: str | None = None,
 ) -> None:
     """Extract structured facts from an exchange and upsert into the facts table.
+    Each new fact is tagged with session_id (set once on creation, never overwritten).
     Runs silently — never raises. Intended for BackgroundTasks."""
     try:
         existing = _load_facts(user_id)
@@ -240,10 +242,45 @@ def extract_facts_from_exchange(
                     existing.category = category
                     existing.content = content
                 else:
-                    db.add(UserFact(user_id=user_id, category=category, label=label, content=content))
+                    db.add(UserFact(user_id=user_id, session_id=session_id, category=category, label=label, content=content))
         db.commit()
     except Exception:
         db.rollback()
+    finally:
+        db.close()
+
+
+@retry_on_lock()
+def get_session_facts(session_id: str, user_id: str) -> list[dict[str, str]]:
+    """Get facts tagged with a given session_id."""
+    db = SessionLocal()
+    try:
+        rows = db.query(UserFact).filter(
+            UserFact.session_id == session_id,
+            UserFact.user_id == user_id,
+        ).order_by(UserFact.category, UserFact.label).all()
+        return [
+            {"id": r.id, "category": r.category, "label": r.label, "content": r.content}
+            for r in rows
+        ]
+    finally:
+        db.close()
+
+
+@retry_on_lock()
+def delete_session_facts(session_id: str, user_id: str) -> int:
+    """Delete all facts tagged with a given session_id. Returns count deleted."""
+    db = SessionLocal()
+    try:
+        count = db.query(UserFact).filter(
+            UserFact.session_id == session_id,
+            UserFact.user_id == user_id,
+        ).delete(synchronize_session=False)
+        db.commit()
+        return count
+    except Exception:
+        db.rollback()
+        return 0
     finally:
         db.close()
 

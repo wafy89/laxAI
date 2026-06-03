@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { Button } from '../ui/Button';
 import { FileUpload } from './FileUpload';
@@ -11,9 +11,10 @@ interface ChatInputProps {
   needsInfo: string[] | null;
   onOpenNeedsDialog?: () => void;
   onViewFile?: (file: File) => void;
+  children?: ReactNode;
 }
 
-export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOpenNeedsDialog, onViewFile }: ChatInputProps) {
+export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOpenNeedsDialog, onViewFile, children }: ChatInputProps) {
   const [prompt, setPrompt] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -41,19 +42,20 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
 
   return (
     <div className="border-t border-neutral-800 bg-neutral-950/80 backdrop-blur-sm">
-      {needsInfo && needsInfo.length > 0 && (
-        <div className="mx-auto max-w-3xl px-4 pt-3">
+      <div className="mx-auto max-w-3xl px-4 pt-1.5">
+        {children}
+        {needsInfo && needsInfo.length > 0 && (
           <button
             onClick={onOpenNeedsDialog}
-            className="flex w-full items-center gap-2 rounded-lg border border-accent-600/30 bg-gradient-to-r from-accent-600/10 to-brand-600/10 px-4 py-3 text-sm text-accent-400 transition-colors hover:from-accent-600/15 hover:to-brand-600/15"
+            className="mt-1 flex w-full items-center gap-1.5 rounded-md border border-accent-600/30 bg-gradient-to-r from-accent-600/10 to-brand-600/10 px-3 py-1.5 text-[10px] text-accent-400 transition-colors hover:from-accent-600/15 hover:to-brand-600/15"
           >
-            <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <span>{needsInfo.length} question{needsInfo.length > 1 ? 's' : ''} need answer — click to provide details</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="mx-auto max-w-3xl px-4 py-3">
         {file && (

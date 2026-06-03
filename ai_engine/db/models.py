@@ -15,6 +15,7 @@ class ChatSessionModel(Base):
     title = Column(String, nullable=False, default="New Chat")
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    is_private = Column(Boolean, default=False, nullable=False)
 
 
 class ConversationSummaryModel(Base):
@@ -34,6 +35,7 @@ class UserFact(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
     user_id = Column(String, nullable=False, index=True)
+    session_id = Column(String, nullable=True, index=True)
     category = Column(String, nullable=False, default="profile")
     label = Column(Text, nullable=False)
     content = Column(Text, nullable=False, default="")

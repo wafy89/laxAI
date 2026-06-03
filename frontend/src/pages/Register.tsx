@@ -91,6 +91,20 @@ export function Register() {
             Sign in
           </Link>
         </p>
+
+        <div className="mt-6 space-y-3 rounded-lg border border-neutral-800 bg-neutral-900/50 px-4 py-3 text-[11px] leading-relaxed text-neutral-500">
+          <p>
+            <strong className="text-neutral-400">Privacy:</strong> Your chats are private by default — only you can see them.
+            Each session has a <strong className="text-neutral-400">Public/Private</strong> toggle. In Private mode, your
+            conversation history is automatically cleared after 1 hour of inactivity. You can switch back to Public anytime
+            to keep your data.
+          </p>
+          <p>
+            <strong className="text-neutral-400">Disclaimer:</strong> This AI assistant may produce incorrect or
+            misleading responses. Always verify critical information with a qualified professional. This service does
+            not provide legal advice.
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -20,6 +20,8 @@ from ai_engine.services.session_service import (
     ensure_default_session,
     auto_title_session,
     touch_session,
+    set_session_privacy,
+    clear_session_messages,
 )
 from backend.core.auth import get_current_active_user
 from backend.db.api.models import UserModel
@@ -115,6 +117,40 @@ async def remove_chat_session(
     return {"message": "Session deleted"}
 
 
+@router.delete("/sessions/{session_id}/messages")
+async def clear_session_messages_endpoint(
+    session_id: str,
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Clear all chat messages for a session without deleting the session."""
+    _validate_session_access(session_id, str(current_user.id))
+    clear_session_messages(session_id)
+    return {"message": "Chat history cleared"}
+
+
+@router.put("/sessions/{session_id}/privacy")
+async def toggle_session_privacy(
+    session_id: str,
+    body: dict,
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Toggle private mode for a session. When private, summary is excluded
+    and chat history auto-deletes after 1 hour."""
+    user_id = str(current_user.id)
+    _validate_session_access(session_id, user_id)
+    is_private = body.get("is_private", False)
+    result = set_session_privacy(session_id, user_id, is_private)
+    if not result:
+        raise HTTPException(status_code=404, detail="Session not found")
+    return ChatSessionResponse(
+        id=result.id,
+        title=result.title,
+        created_at=result.created_at,
+        updated_at=result.updated_at,
+        is_private=result.is_private,
+    )
+
+
 # ── Chat Endpoints ────────────────────────────────────────────────────────
 
 
@@ -149,12 +185,16 @@ async def _handle_chat_request(
         if file is not None:
             file_context = await extract_and_validate_chat_file(file)
 
+        session = get_session(resolved_session_id)
+        is_private = session.is_private if session else False
+
         process_fn = process_chat_agentic if chat_mode == "agentic" else process_chat
         response_payload = await process_fn(
             user_id=user_id,
             session_id=resolved_session_id,
             prompt=prompt_text,
             file_context=file_context,
+            is_private=is_private,
         )
 
         touch_session(resolved_session_id)
@@ -164,6 +204,8 @@ async def _handle_chat_request(
             user_id=user_id,
             user_prompt=prompt_text,
             ai_response=response_payload["answer"],
+            session_id=resolved_session_id,
+            skip_text_summary=is_private,
         )
 
         background_tasks.add_task(
@@ -171,7 +213,6 @@ async def _handle_chat_request(
             resolved_session_id,
             prompt_text,
         )
-
         return AIResponse(**response_payload)
 
     except APIConnectionError:

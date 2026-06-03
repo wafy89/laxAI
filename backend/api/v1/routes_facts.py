@@ -9,6 +9,8 @@ from ai_engine.services.fact_service import (
     get_session_exclusions,
     set_session_exclusions,
     resolve_session_summary,
+    get_session_facts,
+    delete_session_facts,
 )
 from ai_engine.services.session_service import get_session
 from backend.core.auth import get_current_active_user
@@ -90,6 +92,29 @@ async def update_session_exclusions(
     user_id = str(current_user.id)
     _validate_session_access(session_id, user_id)
     return set_session_exclusions(session_id, user_id, body.fact_ids)
+
+
+@router.get("/sessions/{session_id}/session-facts", response_model=list[FactResponse])
+async def list_session_facts(
+    session_id: str,
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Get facts that were extracted within this specific session (tagged with session_id)."""
+    user_id = str(current_user.id)
+    _validate_session_access(session_id, user_id)
+    return get_session_facts(session_id, user_id)
+
+
+@router.delete("/sessions/{session_id}/session-facts")
+async def remove_session_facts(
+    session_id: str,
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """Delete all facts extracted within this specific session."""
+    user_id = str(current_user.id)
+    _validate_session_access(session_id, user_id)
+    count = delete_session_facts(session_id, user_id)
+    return {"message": f"Deleted {count} fact(s) from session", "deleted": count}
 
 
 @router.get("/sessions/{session_id}/resolved-summary")

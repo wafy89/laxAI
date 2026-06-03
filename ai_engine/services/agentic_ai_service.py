@@ -43,7 +43,7 @@ def _latest_needed_info_from_history(messages: list[Any]) -> list[str]:
     return []
 
 
-async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
+async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_context: str = "", is_private: bool = False) -> dict[str, Any]:
     """Process chat with the agentic flow while reusing shared history/summary stores."""
     # Create Langfuse trace for the entire agentic chat operation
     chat_trace = create_chat_trace(
@@ -60,7 +60,7 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
         needed_info_from_prev = _latest_needed_info_from_history(history_before_user_message)
 
-        stored_summary = resolve_session_summary(user_id, session_id)
+        stored_summary = "" if is_private else resolve_session_summary(user_id, session_id)
 
         user_msg = prompt.strip()
         if file_context:

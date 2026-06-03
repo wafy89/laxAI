@@ -212,7 +212,7 @@ async def build_context_messages(session_id: str) -> list:
     return build_history_messages(message_history.messages, max_messages=MAX_RECENT_MESSAGES)
 
 
-async def process_chat(user_id: str, session_id: str, prompt: str, file_context: str = "") -> dict[str, Any]:
+async def process_chat(user_id: str, session_id: str, prompt: str, file_context: str = "", is_private: bool = False) -> dict[str, Any]:
     """
     Process chat with smart context management:
     1. Full history saved to SQL (for display)
@@ -233,7 +233,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
         from ai_engine.services.fact_service import resolve_session_summary
-        stored_summary = resolve_session_summary(user_id, session_id)
+        stored_summary = "" if is_private else resolve_session_summary(user_id, session_id)
 
         user_msg = prompt.strip()
         if file_context:

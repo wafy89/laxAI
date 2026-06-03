@@ -105,3 +105,24 @@ export async function getResolvedSummary(sessionId: string): Promise<string> {
   const response = await api.get<{ summary: string }>(`/chat/sessions/${sessionId}/resolved-summary`);
   return response.data.summary;
 }
+
+// ── Privacy API ──────────────────────────────────────────────────────────
+
+export async function clearChatMessages(sessionId: string): Promise<void> {
+  await api.delete(`/chat/sessions/${sessionId}/messages`);
+}
+
+export async function toggleSessionPrivacy(sessionId: string, isPrivate: boolean): Promise<ChatSession> {
+  const response = await api.put<ChatSession>(`/chat/sessions/${sessionId}/privacy`, { is_private: isPrivate });
+  return response.data;
+}
+
+export async function getSessionFacts(sessionId: string): Promise<Fact[]> {
+  const response = await api.get<Fact[]>(`/chat/sessions/${sessionId}/session-facts`);
+  return response.data;
+}
+
+export async function deleteSessionFacts(sessionId: string): Promise<{ deleted: number }> {
+  const response = await api.delete<{ deleted: number }>(`/chat/sessions/${sessionId}/session-facts`);
+  return response.data;
+}

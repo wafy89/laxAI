@@ -6,7 +6,9 @@ from typing import Optional
 from sqlalchemy import desc
 
 from ai_engine.db.sqlite import SessionLocal
-from ai_engine.db.models import ChatSessionModel
+from ai_engine.db.models import ChatSessionModel, UserFact
+from langchain_community.chat_message_histories import SQLChatMessageHistory
+from ai_engine.db.sqlite import engine as _engine
 
 
 def create_session(user_id: str, title: str = "New Chat") -> ChatSessionModel:
@@ -74,10 +76,73 @@ def touch_session(session_id: str) -> None:
             db.commit()
 
 
+def clear_stale_private_sessions() -> int:
+    """Clear messages + session-scoped facts for private sessions inactive for >1 hour. Returns count."""
+    from datetime import timedelta
+    cutoff = datetime.utcnow() - timedelta(hours=1)
+    cleared = 0
+    with SessionLocal() as db:
+        stale = (
+            db.query(ChatSessionModel)
+            .filter(
+                ChatSessionModel.is_private == True,
+                ChatSessionModel.updated_at < cutoff,
+            )
+            .all()
+        )
+        for session in stale:
+            clear_session_messages(session.id)
+            deleted = db.query(UserFact).filter(UserFact.session_id == session.id).delete(synchronize_session=False)
+            if deleted:
+                print(f"Deleted {deleted} session-scoped fact(s) for stale private session {session.id}")
+            cleared += 1
+        db.commit()
+    return cleared
+
+
+def clear_session_messages(session_id: str) -> None:
+    """Clear all chat history messages for a session without deleting the session."""
+    try:
+        history = SQLChatMessageHistory(
+            session_id=session_id,
+            connection=_engine,
+            table_name="chat_history"
+        )
+        history.clear()
+    except Exception:
+        pass
+
+
+def get_session_is_private(session_id: str) -> bool:
+    """Check if a session is in private mode."""
+    with SessionLocal() as db:
+        session = (
+            db.query(ChatSessionModel)
+            .filter(ChatSessionModel.id == session_id)
+            .first()
+        )
+        return session.is_private if session else False
+
+
+def set_session_privacy(session_id: str, user_id: str, is_private: bool) -> Optional[ChatSessionModel]:
+    """Toggle private mode on a session. Returns the updated session or None."""
+    with SessionLocal() as db:
+        session = (
+            db.query(ChatSessionModel)
+            .filter(ChatSessionModel.id == session_id, ChatSessionModel.user_id == user_id)
+            .first()
+        )
+        if not session:
+            return None
+        session.is_private = is_private
+        session.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(session)
+        return session
+
+
 def delete_session(session_id: str) -> bool:
     """Delete a session and its chat history."""
-    from langchain_community.chat_message_histories import SQLChatMessageHistory
-    from ai_engine.db.sqlite import engine as _engine
 
     # Delete LangChain-managed chat history
     try:
