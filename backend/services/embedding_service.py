@@ -76,34 +76,7 @@ def existing_record_response(existing: UploadedFileModel):
 
 
 def delete_vector_embeddings(file_id: str) -> int:
-    """Remove all vector embeddings for a given file_id from FAISS.
+    """Remove all vector embeddings for a given file_id from pgvector.
     Returns the number of chunks removed."""
-    from ai_engine.db.vector_store import get_documents_store, save_documents_store
-
-    vector_store = get_documents_store()
-    all_docs = vector_store.similarity_search("", k=10000)
-    all_docs = [doc for doc in all_docs if not doc.metadata.get("_init")]
-
-    remaining = [doc for doc in all_docs if doc.metadata.get("file_id") != file_id]
-    removed = len(all_docs) - len(remaining)
-
-    if removed == 0:
-        return 0
-
-    if remaining:
-        texts = [doc.page_content for doc in remaining]
-        metadatas = [doc.metadata for doc in remaining]
-        from ai_engine.db.vector_store import get_embeddings_model
-        from langchain_community.vectorstores import FAISS
-        new_store = FAISS.from_texts(texts, get_embeddings_model(), metadatas=metadatas)
-    else:
-        from ai_engine.db.vector_store import get_embeddings_model
-        from langchain_community.vectorstores import FAISS
-        new_store = FAISS.from_texts(
-            texts=[""],
-            embedding=get_embeddings_model(),
-            metadatas=[{"_init": True}],
-        )
-
-    save_documents_store(new_store)
-    return removed
+    from ai_engine.db.vector_store import delete_documents_by_file_id
+    return delete_documents_by_file_id(file_id)

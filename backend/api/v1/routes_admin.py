@@ -203,32 +203,35 @@ async def reembed_file(
 async def get_vector_store_info(
         current_user: UserModel = Depends(get_current_admin_user)
 ):
-    """Show vector store contents using FAISS index ntotal and docstore direct access."""
+    """Show vector store contents using raw SQL query."""
     try:
-        from ai_engine.db.vector_store import get_documents_store
-        vector_store = get_documents_store()
+        from sqlalchemy import text
+        from backend.db.engine import SessionLocal
 
-        docstore_dict = getattr(vector_store.docstore, "_dict", {})
+        with SessionLocal() as db:
+            result = db.execute(
+                text("""
+                    SELECT
+                        cmetadata->>'source' AS source,
+                        COUNT(*) AS chunks,
+                        SUM(LENGTH(document)) AS total_chars
+                    FROM document_embeddings
+                    WHERE cmetadata->>'source' IS NOT NULL
+                    GROUP BY cmetadata->>'source'
+                    ORDER BY chunks DESC
+                """)
+            )
+            rows = result.fetchall()
 
         sources = {}
-        for doc_id, doc in docstore_dict.items():
-            if doc.metadata.get("_init"):
-                continue
-            source = doc.metadata.get('source', 'Unknown')
-            if source not in sources:
-                sources[source] = {
-                    "chunks": 0,
-                    "legal_units": [],
-                    "total_chars": 0
-                }
-            sources[source]["chunks"] += 1
-            sources[source]["total_chars"] += len(doc.page_content)
-            if doc.metadata.get('legal_unit'):
-                unit = f"{doc.metadata.get('legal_unit')} {doc.metadata.get('unit_number', '')}"
-                if unit not in sources[source]["legal_units"]:
-                    sources[source]["legal_units"].append(unit)
-
-        total_chunks = sum(s["chunks"] for s in sources.values())
+        total_chunks = 0
+        for row in rows:
+            source, chunks, total_chars = row
+            total_chunks += chunks
+            sources[source] = {
+                "chunks": chunks,
+                "total_chars": total_chars,
+            }
 
         return {
             "total_chunks": total_chunks,

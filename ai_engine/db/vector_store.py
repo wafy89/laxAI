@@ -1,12 +1,17 @@
-"""FAISS vector store configuration for document embeddings (RAG)."""
+"""PGVectorStore configuration for document embeddings (RAG).
+
+Replaces the old FAISS implementation. Vectors persist automatically
+in PostgreSQL via the langchain-postgres PGVectorStore.
+"""
 import os
 
-from langchain_community.vectorstores import FAISS
 from langchain_ollama import OllamaEmbeddings
+from langchain_postgres import PGVectorStore
+from langchain_postgres.engine import PGEngine
 
-# FAISS persistence directory
-FAISS_INDEX_DIR = os.path.abspath("faiss_index")
-os.makedirs(FAISS_INDEX_DIR, exist_ok=True)
+from backend.db.engine import engine, SessionLocal
+
+DOCUMENTS_TABLE = "document_embeddings"
 
 
 def get_embeddings_model():
@@ -17,45 +22,40 @@ def get_embeddings_model():
     )
 
 
-def get_vector_store(index_name: str = "default") -> FAISS:
-    """
-    Load or create a FAISS vector store.
-
-    Args:
-        index_name: Name of the index (e.g., 'german_laws', 'uploaded_files')
-
-    Returns:
-        FAISS vector store instance
-    """
+def get_vector_store() -> PGVectorStore:
+    """Get or create the PGVectorStore for document embeddings."""
     embeddings = get_embeddings_model()
-    index_path = os.path.join(FAISS_INDEX_DIR, index_name)
-
-    # Try to load existing index (must contain actual index files)
-    if os.path.exists(os.path.join(index_path, "index.faiss")):
-        return FAISS.load_local(
-            index_path, embeddings, allow_dangerous_deserialization=True
-        )
-
-    # Use empty text list to create empty index
-    vector_store = FAISS.from_texts(
-        texts=[""],
-        embedding=embeddings,
-        metadatas=[{"_init": True}]
+    pg_engine = PGEngine.from_connection_string(
+        url=str(engine.url),
+    )
+    vector_store = PGVectorStore.create(
+        embeddings=embeddings,
+        table_name=DOCUMENTS_TABLE,
+        engine=pg_engine,
+        vector_size=1024,
     )
     return vector_store
 
 
-def save_vector_store(vector_store: FAISS, index_name: str):
-    """Save FAISS index to disk."""
-    index_path = os.path.join(FAISS_INDEX_DIR, index_name)
-    vector_store.save_local(index_path)
+def get_documents_store() -> PGVectorStore:
+    """Get the general documents vector store (alias for get_vector_store)."""
+    return get_vector_store()
 
 
-def save_documents_store(vector_store: FAISS):
-    """Save the documents vector store to disk."""
-    save_vector_store(vector_store, "documents")
+def save_documents_store(_vector_store=None):
+    """No-op: pgvector persists automatically.
+    Kept for backward compatibility with callers."""
+    pass
 
 
-def get_documents_store() -> FAISS:
-    """Get the general documents vector store."""
-    return get_vector_store(index_name="documents")
+def delete_documents_by_file_id(file_id: str) -> int:
+    """Delete all document embeddings for a given file_id.
+    Returns the number of rows deleted."""
+    from sqlalchemy import text
+    with SessionLocal() as db:
+        result = db.execute(
+            text("DELETE FROM document_embeddings WHERE file_id = :file_id"),
+            {"file_id": file_id},
+        )
+        db.commit()
+        return result.rowcount
