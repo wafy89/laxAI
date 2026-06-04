@@ -8,8 +8,12 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 load_dotenv()  # Load .env before any imports that use OpenAI
 
-from fastapi import FastAPI
+from pathlib import Path
+
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel  # noqa: ensure tables created
 from ai_engine.services.session_service import clear_stale_private_sessions
@@ -67,14 +71,28 @@ def create_app() -> FastAPI:
     app.include_router(routes_files.router, prefix="/api/v1/files", tags=["Files"])
     app.include_router(routes_facts.router, prefix="/api/v1/chat", tags=["Facts"])
 
-    @app.get("/")
-    def root():
-        return {
-            "message": "Welcome to AI Chat API",
-            "version": "1.0.0",
-            "architecture": "backend + ai_engine",
-            "docs": "/docs"
-        }
+    frontend_dist = Path(__file__).resolve().parent / "frontend" / "dist"
+    if frontend_dist.exists():
+        app.mount("/assets", StaticFiles(directory=str(frontend_dist / "assets")), name="assets")
+
+        @app.get("/{full_path:path}")
+        async def serve_frontend(full_path: str):
+            if full_path.startswith("api/") or full_path.startswith("health/") or full_path.startswith("docs") or full_path.startswith("openapi"):
+                from fastapi.responses import JSONResponse
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+            index_path = frontend_dist / "index.html"
+            if index_path.exists():
+                return FileResponse(str(index_path))
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+    else:
+        @app.get("/")
+        def root():
+            return {
+                "message": "Welcome to AI Chat API",
+                "version": "1.0.0",
+                "architecture": "backend + ai_engine",
+                "docs": "/docs"
+            }
 
     return app
 
