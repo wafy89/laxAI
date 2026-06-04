@@ -1,12 +1,11 @@
-import os
-
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_active_user
 from backend.db.api.models import UploadedFileModel, UserModel
 from backend.db.engine import get_db
+from backend.services.file_storage import download_file
 
 router = APIRouter(tags=["Files"])
 
@@ -22,12 +21,14 @@ async def download_file(
     if not record:
         raise HTTPException(status_code=404, detail="File not found")
 
-    file_path = record.file_path
-    if not os.path.exists(file_path):
+    data = download_file(record.file_path)
+    if data is None:
         raise HTTPException(status_code=404, detail="File not found on disk")
 
-    return FileResponse(
-        path=file_path,
-        filename=record.original_filename,
+    return Response(
+        content=data,
         media_type=record.content_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'attachment; filename="{record.original_filename}"',
+        },
     )

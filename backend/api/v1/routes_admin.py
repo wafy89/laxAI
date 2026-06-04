@@ -10,6 +10,7 @@ from backend.core.auth import get_current_admin_user
 from backend.db.api.models import UserModel, UploadedFileModel
 from backend.db.engine import get_db
 from backend.services.embedding_service import existing_record_response, embed_in_background, delete_vector_embeddings
+from backend.services.file_storage import upload_file, delete_file as storage_delete_file, file_exists
 
 router = APIRouter(tags=["admin"])
 
@@ -17,10 +18,6 @@ router = APIRouter(tags=["admin"])
 class ModelUpdateRequest(BaseModel):
     chat_model: str | None = None
     extractor_model: str | None = None
-
-# Create uploads directory if it doesn't exist
-UPLOAD_DIR = os.path.abspath("uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
@@ -64,10 +61,9 @@ async def upload_file(
         file_path = os.path.join(UPLOAD_DIR, safe_filename)
         counter += 1
 
-    # Save the file
+    # Save the file via storage service (R2 or local fallback)
     try:
-        with open(file_path, "wb") as f:
-            f.write(raw)
+        storage_path = upload_file(content_hash, file.filename, raw)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -78,7 +74,7 @@ async def upload_file(
     file_record = UploadedFileModel(
         filename=safe_filename,
         original_filename=file.filename,
-        file_path=str(file_path),
+        file_path=str(storage_path),
         size_bytes=file_size,
         content_type=file.content_type,
         uploaded_by=current_user.id,
@@ -147,11 +143,10 @@ async def delete_file(
         pass
 
     # Delete physical file
-    if os.path.exists(record.file_path):
-        try:
-            os.remove(record.file_path)
-        except Exception as e:
-            pass
+    try:
+        storage_delete_file(record.file_path)
+    except Exception:
+        pass
 
     # Delete DB record
     db.delete(record)
@@ -175,7 +170,7 @@ async def reembed_file(
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
-    if not os.path.exists(record.file_path):
+    if not file_exists(record.file_path):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Physical file not found on disk")
 
     # Delete existing embeddings
