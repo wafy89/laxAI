@@ -24,6 +24,7 @@ from ai_engine.services.session_service import (
     clear_session_messages,
 )
 from backend.core.auth import get_current_active_user
+from backend.core.deps import rate_limit
 from backend.db.api.models import UserModel
 from backend.schemas.ai import AIRequest, AIResponse
 from backend.schemas.chat import (
@@ -237,6 +238,7 @@ async def chat_with_ai(
         file: UploadFile | None = File(default=None),
         session_id: str | None = Form(default=None),
         current_user: UserModel = Depends(get_current_active_user),
+        _=Depends(rate_limit),
 ):
     """Legacy chat endpoint with per-session message history (JWT protected)."""
     return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "legacy")
@@ -250,6 +252,7 @@ async def chat_with_ai_agentic(
         file: UploadFile | None = File(default=None),
         session_id: str | None = Form(default=None),
         current_user: UserModel = Depends(get_current_active_user),
+        _=Depends(rate_limit),
 ):
     """Agentic chat endpoint with per-session persistence (JWT protected)."""
     return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "agentic")
