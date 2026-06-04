@@ -203,16 +203,17 @@ async def reembed_file(
 async def get_vector_store_info(
         current_user: UserModel = Depends(get_current_admin_user)
 ):
-    """Debug endpoint: Show all documents in the vector store."""
+    """Show vector store contents using FAISS index ntotal and docstore direct access."""
     try:
         from ai_engine.db.vector_store import get_documents_store
         vector_store = get_documents_store()
 
-        all_docs = vector_store.similarity_search("", k=100)
-        all_docs = [doc for doc in all_docs if not doc.metadata.get("_init")]
+        docstore_dict = getattr(vector_store.docstore, "_dict", {})
 
         sources = {}
-        for doc in all_docs:
+        for doc_id, doc in docstore_dict.items():
+            if doc.metadata.get("_init"):
+                continue
             source = doc.metadata.get('source', 'Unknown')
             if source not in sources:
                 sources[source] = {
@@ -227,8 +228,10 @@ async def get_vector_store_info(
                 if unit not in sources[source]["legal_units"]:
                     sources[source]["legal_units"].append(unit)
 
+        total_chunks = sum(s["chunks"] for s in sources.values())
+
         return {
-            "total_chunks": len(all_docs),
+            "total_chunks": total_chunks,
             "sources": sources
         }
     except Exception as e:

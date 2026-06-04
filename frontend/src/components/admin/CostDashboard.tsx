@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { clsx } from 'clsx';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
@@ -120,17 +121,18 @@ export function CostDashboard() {
             </h2>
           </CardHeader>
           <CardContent>
-            <div className="flex items-end gap-1" style={{ height: '80px' }}>
+            <div className="flex items-end gap-[2px] overflow-hidden" style={{ height: '160px' }}>
               {costData.this_month.days.map((day) => {
-                const pct = maxDayCost > 0 ? (day.cost / maxDayCost) * 100 : 0;
+                const barH = maxDayCost > 0 ? Math.max(Math.round((day.cost / maxDayCost) * 130), 4) : 4;
+                const isMax = day.cost === maxDayCost;
                 return (
                   <div
                     key={day.date}
-                    className="group relative flex flex-1 flex-col items-center"
+                    className="group relative flex flex-1 flex-col items-center justify-end mr-1"
                   >
-                    <div className="w-full rounded-t bg-cyan-600/60 hover:bg-cyan-500/80 transition-colors"
-                      style={{ height: `${Math.max(pct, 2)}%` }}
-                      title={`${day.date}: ${formatCost(day.cost)}`}
+                    <div
+                      className={clsx('w-full min-w-[4px] rounded-sm transition-colors', isMax ? 'bg-cyan-400' : 'bg-cyan-500')}
+                      style={{ height: barH + 'px' }}
                     />
                     <span className="mt-1 text-[10px] text-neutral-600"
                       style={{ writingMode: 'vertical-lr', textOrientation: 'mixed', fontSize: '8px' }}>

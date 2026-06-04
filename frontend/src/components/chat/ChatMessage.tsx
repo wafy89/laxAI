@@ -25,7 +25,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
     <>
       <div className={clsx('chat-message-enter flex gap-3', isUser ? 'justify-end' : 'justify-start')}>
         {!isUser && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-600/30 to-accent-600/30 text-accent-400">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-600/30 text-cyan-400">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
               <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
@@ -51,7 +51,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
             className={clsx(
               'rounded-2xl px-4 py-3 text-sm leading-relaxed',
               isUser
-                ? 'bg-gradient-to-r from-brand-600 to-accent-600 text-white rounded-br-md'
+                ? 'bg-gradient-to-r from-cyan-600 to-cyan-500 text-white rounded-br-md'
                 : 'bg-neutral-800 text-neutral-200 rounded-bl-md',
             )}
           >
