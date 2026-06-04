@@ -18,7 +18,7 @@ _DEFAULT_MODELS = {
 def _get_model_for_role(role: str) -> str:
     try:
         from ai_engine.db.models import AppConfig
-        from ai_engine.db.sqlite import SessionLocal
+        from backend.db.engine import SessionLocal
 
         db = SessionLocal()
         try:
@@ -75,7 +75,7 @@ def set_active_model(role: str, model: str) -> None:
         raise ValueError(f"Invalid role: {role}. Must be one of {ROLES}")
 
     from ai_engine.db.models import AppConfig
-    from ai_engine.db.sqlite import SessionLocal
+    from backend.db.engine import SessionLocal
 
     db = SessionLocal()
     try:

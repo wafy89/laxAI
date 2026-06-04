@@ -8,7 +8,7 @@ from backend.core.auth import (
     REFRESH_TOKEN_EXPIRE_DAYS,
 )
 from backend.db.api.models import UserModel
-from backend.db.api.sqlite import get_db
+from backend.db.engine import get_db
 from backend.schemas.user import UserCreate, User
 
 router = APIRouter()

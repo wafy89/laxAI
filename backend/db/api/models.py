@@ -4,7 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import Column, String, Boolean, Integer, DateTime, ForeignKey
 
-from backend.db.api.sqlite import Base
+from backend.db.engine import Base
 
 
 class UserModel(Base):

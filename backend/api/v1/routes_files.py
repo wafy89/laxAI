@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_active_user
 from backend.db.api.models import UploadedFileModel, UserModel
-from backend.db.api.sqlite import get_db
+from backend.db.engine import get_db
 
 router = APIRouter(tags=["Files"])
 

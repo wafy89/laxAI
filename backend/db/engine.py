@@ -1,38 +1,42 @@
-"""AI database connection (chat history, conversation summaries).
+"""Shared database engine for PostgreSQL (Neon).
 
-This database stores chat messages and AI-related data.
-Can grow large and may have different retention policies than API database.
+Both API and AI layers use the same PostgreSQL database.
+Single public schema — table names are already unique across layers.
 """
 import os
 import time
 import functools
-from sqlalchemy import create_engine, event
+
+from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import OperationalError
 
-SQLALCHEMY_DATABASE_URL = os.getenv("AI_DATABASE_URL", "sqlite:///./ai.db")
+DATABASE_URL = os.getenv("NEON_DATABASE_URL", "sqlite:///./dev.db")
 
 engine = create_engine(
-    SQLALCHEMY_DATABASE_URL,
-    connect_args={"check_same_thread": False, "timeout": 60},
+    DATABASE_URL,
     pool_pre_ping=True,
+    pool_size=5,
+    max_overflow=10,
 )
-
-# Enable WAL mode for concurrent reads/writes (background tasks + main requests)
-@event.listens_for(engine, "connect")
-def set_sqlite_pragma(dbapi_connection, connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA journal_mode=WAL")
-    cursor.execute("PRAGMA busy_timeout=5000")
-    cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
+def get_db():
+    """Get API database session."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 def retry_on_lock(max_retries=3, delay=0.5):
-    """Retry database operations on SQLite lock with exponential backoff."""
+    """Retry database operations on SQLite lock with exponential backoff.
+    TODO: Remove when fully migrated to PostgreSQL."""
     def decorator(func):
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
@@ -46,6 +50,3 @@ def retry_on_lock(max_retries=3, delay=0.5):
                         raise
         return wrapper
     return decorator
-
-
-

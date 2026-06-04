@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ai_engine.db.models import UserFact, SessionFactExclusion, ConversationSummaryModel
-from ai_engine.db.sqlite import SessionLocal, retry_on_lock
+from backend.db.engine import SessionLocal, retry_on_lock
 from ai_engine.services.summarization_service import update_summary
 from ai_engine.services.llm_factory import get_extractor_llm
 from ai_engine.services.cost_tracker import record_usage

@@ -1,7 +1,7 @@
 """Conversation summarization service to reduce token costs."""
 
 from ai_engine.db.models import ConversationSummaryModel
-from ai_engine.db.sqlite import SessionLocal, retry_on_lock
+from backend.db.engine import SessionLocal, retry_on_lock
 
 
 @retry_on_lock()

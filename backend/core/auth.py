@@ -9,7 +9,7 @@ from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from backend.db.api.models import UserModel
-from backend.db.api.sqlite import get_db
+from backend.db.engine import get_db
 
 load_dotenv()
 

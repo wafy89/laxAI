@@ -3,7 +3,7 @@ from sqlalchemy import Column, String, DateTime, Text, Boolean, Integer, Float, 
 from datetime import datetime
 import uuid
 
-from ai_engine.db.sqlite import Base
+from backend.db.engine import Base
 
 
 class ChatSessionModel(Base):

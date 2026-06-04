@@ -5,10 +5,10 @@ from typing import Optional
 
 from sqlalchemy import desc
 
-from ai_engine.db.sqlite import SessionLocal
+from backend.db.engine import SessionLocal
 from ai_engine.db.models import ChatSessionModel, UserFact
 from langchain_community.chat_message_histories import SQLChatMessageHistory
-from ai_engine.db.sqlite import engine as _engine
+from backend.db.engine import engine as _engine
 
 
 def create_session(user_id: str, title: str = "New Chat") -> ChatSessionModel:

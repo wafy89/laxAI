@@ -8,7 +8,7 @@ from fastapi import status
 from fastapi.responses import JSONResponse
 
 from backend.db.api.models import UploadedFileModel
-from backend.db.api.sqlite import SessionLocal
+from backend.db.engine import SessionLocal
 
 
 def run_embedding(file_id: str, file_path: str):

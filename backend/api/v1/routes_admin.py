@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from backend.core.auth import get_current_admin_user
 from backend.db.api.models import UserModel, UploadedFileModel
-from backend.db.api.sqlite import get_db
+from backend.db.engine import get_db
 from backend.services.embedding_service import existing_record_response, embed_in_background, delete_vector_embeddings
 
 router = APIRouter(tags=["admin"])

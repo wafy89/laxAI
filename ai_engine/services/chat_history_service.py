@@ -5,7 +5,7 @@ from typing import Any
 from langchain_community.chat_message_histories import SQLChatMessageHistory
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 
-from ai_engine.db.sqlite import engine as _engine
+from backend.db.engine import engine as _engine
 
 
 def get_message_history(session_id: str) -> SQLChatMessageHistory:
