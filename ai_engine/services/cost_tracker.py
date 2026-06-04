@@ -8,7 +8,7 @@ from typing import Any
 from tokencost import calculate_cost_by_tokens, refresh_prices
 from langchain_core.callbacks import BaseCallbackHandler
 
-from backend.db.engine import SessionLocal, retry_on_lock
+from backend.db.engine import SessionLocal
 
 try:
     loop = asyncio.get_running_loop()
@@ -132,7 +132,6 @@ class TokenUsageCallback(BaseCallbackHandler):
             pass
 
 
-@retry_on_lock()
 def get_cost_summary(start_date: datetime | None = None, end_date: datetime | None = None) -> dict:
     from ai_engine.db.models import TokenUsage
 
@@ -175,7 +174,6 @@ def get_cost_summary(start_date: datetime | None = None, end_date: datetime | No
         db.close()
 
 
-@retry_on_lock()
 def get_monthly_cost(year: int, month: int) -> dict:
     from ai_engine.db.models import TokenUsage
 

@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ai_engine.db.models import UserFact, SessionFactExclusion, ConversationSummaryModel
-from backend.db.engine import SessionLocal, retry_on_lock
+from backend.db.engine import SessionLocal
 from ai_engine.services.summarization_service import update_summary
 from ai_engine.services.llm_factory import get_extractor_llm
 from ai_engine.services.cost_tracker import record_usage
@@ -56,13 +56,11 @@ def _load_facts(user_id: str) -> list[dict[str, str]]:
         db.close()
 
 
-@retry_on_lock()
 def get_facts(user_id: str) -> list[dict[str, str]]:
     """Get all facts for a user."""
     return _load_facts(user_id)
 
 
-@retry_on_lock()
 def upsert_fact(user_id: str, category: str, label: str, content: str) -> dict[str, str]:
     """Create or update a fact. Returns the fact dict."""
     db = SessionLocal()
@@ -85,7 +83,6 @@ def upsert_fact(user_id: str, category: str, label: str, content: str) -> dict[s
         db.close()
 
 
-@retry_on_lock()
 def delete_fact(fact_id: str, user_id: str) -> bool:
     """Delete a fact. Also removes all session exclusions for it."""
     db = SessionLocal()
@@ -101,7 +98,6 @@ def delete_fact(fact_id: str, user_id: str) -> bool:
         db.close()
 
 
-@retry_on_lock()
 def update_fact(fact_id: str, user_id: str, category: str | None = None, content: str | None = None) -> dict[str, str] | None:
     """Update a fact's category and/or content."""
     db = SessionLocal()
@@ -133,7 +129,6 @@ def get_session_exclusions(session_id: str, user_id: str) -> list[str]:
         db.close()
 
 
-@retry_on_lock()
 def add_session_exclusion(session_id: str, user_id: str, fact_id: str) -> bool:
     """Exclude a fact from a session's context."""
     db = SessionLocal()
@@ -152,7 +147,6 @@ def add_session_exclusion(session_id: str, user_id: str, fact_id: str) -> bool:
         db.close()
 
 
-@retry_on_lock()
 def remove_session_exclusion(session_id: str, fact_id: str) -> bool:
     """Remove a fact exclusion from a session."""
     db = SessionLocal()
@@ -167,7 +161,6 @@ def remove_session_exclusion(session_id: str, fact_id: str) -> bool:
         db.close()
 
 
-@retry_on_lock()
 def set_session_exclusions(session_id: str, user_id: str, fact_ids: list[str]) -> list[str]:
     """Replace all exclusions for a session with a new set. Returns active fact_ids."""
     db = SessionLocal()
@@ -245,7 +238,6 @@ def extract_facts_from_exchange(
         db.close()
 
 
-@retry_on_lock()
 def get_session_facts(session_id: str, user_id: str) -> list[dict[str, str]]:
     """Get facts tagged with a given session_id."""
     db = SessionLocal()
@@ -262,7 +254,6 @@ def get_session_facts(session_id: str, user_id: str) -> list[dict[str, str]]:
         db.close()
 
 
-@retry_on_lock()
 def delete_session_facts(session_id: str, user_id: str) -> int:
     """Delete all facts tagged with a given session_id. Returns count deleted."""
     db = SessionLocal()

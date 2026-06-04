@@ -1,10 +1,9 @@
 """Conversation summarization service to reduce token costs."""
 
 from ai_engine.db.models import ConversationSummaryModel
-from backend.db.engine import SessionLocal, retry_on_lock
+from backend.db.engine import SessionLocal
 
 
-@retry_on_lock()
 def get_or_create_summary(user_id: str) -> ConversationSummaryModel:
     """Get existing summary or create empty one for user."""
     db = SessionLocal()
@@ -28,7 +27,6 @@ def get_or_create_summary(user_id: str) -> ConversationSummaryModel:
         db.close()
 
 
-@retry_on_lock()
 def update_summary(user_id: str, new_summary: str, last_message_id: str):
     """Update stored summary for user."""
     db = SessionLocal()
