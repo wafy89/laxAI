@@ -2,26 +2,25 @@
 
 Uses split architecture: backend/ (API layer) + ai_engine/ (AI layer)
 """
+import os
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from dotenv import load_dotenv
-load_dotenv()  # Load .env before any imports that use OpenAI
-
-from pathlib import Path
+load_dotenv()
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel  # noqa: ensure tables created
+from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel
 from ai_engine.services.session_service import clear_stale_private_sessions
 from backend.api.v1 import routes_chat, routes_admin, routes_files, health, routes_user, routes_facts
-from backend.db.engine import engine, Base as ApiBase
+from backend.db.engine import engine, Base
 
-# Create database tables
-ApiBase.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=engine)
 
 
 async def _periodic_private_cleanup(interval: int = 300):
@@ -54,10 +53,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Add CORS middleware
+    cors_origin = os.getenv("CORS_ORIGIN", "*")
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=[cors_origin],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
