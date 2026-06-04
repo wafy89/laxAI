@@ -89,7 +89,7 @@ export function SavedInfo() {
       <div className="mx-auto max-w-3xl px-6 py-6">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold text-neutral-100">Saved Info</h1>
+            <h1 className="text-xl font-semibold text-[#3a3a3a] dark:text-neutral-100">Saved Info</h1>
             <p className="mt-1 text-sm text-neutral-500">
               Facts the AI knows about you. Edit, delete, or add new facts.
             </p>
@@ -103,7 +103,7 @@ export function SavedInfo() {
         </div>
 
         {error && (
-          <div className="mb-4 rounded-lg border border-red-800 bg-red-900/20 px-4 py-3 text-sm text-red-400">
+          <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
             {error}
           </div>
         )}
@@ -114,11 +114,11 @@ export function SavedInfo() {
               <div className="space-y-3">
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs text-neutral-500">Category</label>
+                    <label className="mb-1 block text-xs text-[#6b6b6b] dark:text-neutral-500">Category</label>
                     <select
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
-                      className="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-200 outline-none focus:border-accent-400/50"
+                      className="w-full rounded-lg border border-[#e8e6e1] bg-white px-3 py-2 text-sm text-[#3a3a3a] outline-none focus:border-accent-400/50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                     >
                       <option value="profile">Profile</option>
                       <option value="language">Language</option>
@@ -153,7 +153,7 @@ export function SavedInfo() {
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
                   rows={2}
-                  className="w-full resize-none rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-200 outline-none focus:border-accent-400/50 placeholder:text-neutral-600"
+                  className="w-full resize-none rounded-lg border border-[#e8e6e1] bg-white px-3 py-2 text-sm text-[#3a3a3a] outline-none focus:border-accent-400/50 placeholder:text-[#a09a92] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:placeholder:text-neutral-600"
                 />
               </div>
             </CardContent>
@@ -166,12 +166,12 @@ export function SavedInfo() {
           </div>
         ) : facts.length === 0 ? (
           <div className="py-20 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-neutral-800">
-              <svg className="h-7 w-7 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f0efed] dark:bg-neutral-800">
+              <svg className="h-7 w-7 text-[#9a948c] dark:text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
             </div>
-            <p className="text-sm text-neutral-500">No facts saved yet. Chat with the AI to build your profile.</p>
+            <p className="text-sm text-[#6b6b6b] dark:text-neutral-500">No facts saved yet. Chat with the AI to build your profile.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -182,11 +182,11 @@ export function SavedInfo() {
                     <div className="space-y-3">
                       <div className="grid grid-cols-3 gap-3">
                         <div>
-                          <label className="mb-1 block text-xs text-neutral-500">Category</label>
+                          <label className="mb-1 block text-xs text-[#6b6b6b] dark:text-neutral-500">Category</label>
                           <select
                             value={editCategory}
                             onChange={(e) => setEditCategory(e.target.value)}
-                            className="w-full rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-200 outline-none focus:border-accent-400/50"
+                            className="w-full rounded-lg border border-[#e8e6e1] bg-white px-3 py-2 text-sm text-[#3a3a3a] outline-none focus:border-accent-400/50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200"
                           >
                             <option value="profile">Profile</option>
                             <option value="language">Language</option>
@@ -216,7 +216,7 @@ export function SavedInfo() {
                         value={editContent}
                         onChange={(e) => setEditContent(e.target.value)}
                         rows={2}
-                        className="w-full resize-none rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-200 outline-none focus:border-accent-400/50 placeholder:text-neutral-600"
+                        className="w-full resize-none rounded-lg border border-[#e8e6e1] bg-white px-3 py-2 text-sm text-[#3a3a3a] outline-none focus:border-accent-400/50 placeholder:text-[#a09a92] dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:placeholder:text-neutral-600"
                       />
                     </div>
                   ) : (
@@ -231,15 +231,15 @@ export function SavedInfo() {
                           )}>
                             {fact.category}
                           </span>
-                          <span className="text-sm font-medium text-neutral-200">{fact.label}</span>
+                          <span className="text-sm font-medium text-[#3a3a3a] dark:text-neutral-200">{fact.label}</span>
                         </div>
-                        <p className="mt-1 text-sm text-neutral-400">{fact.content}</p>
+                        <p className="mt-1 text-sm text-[#5a5a5a] dark:text-neutral-400">{fact.content}</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
                         <button
                           onClick={() => startEdit(fact)}
-                          className="rounded-lg p-1.5 text-neutral-600 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
-                          title="Edit"
+                          className="rounded-lg p-1.5 text-[#9a948c] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:hover:bg-neutral-800 dark:hover:text-neutral-300 transition-colors"
+                            title="Edit"
                         >
                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -247,7 +247,7 @@ export function SavedInfo() {
                         </button>
                         <button
                           onClick={() => handleDelete(fact.id)}
-                          className="rounded-lg p-1.5 text-neutral-600 hover:bg-red-900/30 hover:text-red-400 transition-colors"
+                          className="rounded-lg p-1.5 text-[#9a948c] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/30 dark:hover:text-red-400 transition-colors"
                           title="Delete permanently"
                         >
                           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -263,8 +263,8 @@ export function SavedInfo() {
           </div>
         )}
 
-        <div className="mt-6 rounded-lg border border-neutral-800 bg-neutral-900/30 px-4 py-3">
-          <p className="text-xs text-neutral-500">
+        <div className="mt-6 rounded-lg border border-[#e8e6e1] bg-[#f5f4f1] px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900/30">
+          <p className="text-xs text-[#6b6b6b] dark:text-neutral-500">
             Facts are automatically extracted from your conversations. You can edit or delete any fact above.
             To exclude a fact from a specific chat session, use the toggle in the chat view.
           </p>

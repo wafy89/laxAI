@@ -68,11 +68,11 @@ function AdminDashboard() {
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-4xl px-6 py-6">
         <div className="mb-6">
-          <h1 className="text-xl font-semibold text-neutral-100">Admin Dashboard</h1>
+          <h1 className="text-xl font-semibold text-[#3a3a3a] dark:text-neutral-100">Admin Dashboard</h1>
           <p className="mt-1 text-sm text-neutral-500">Manage documents, tracking, and vector store</p>
         </div>
 
-        <div className="mb-6 border-b border-neutral-800">
+        <div className="mb-6 border-b border-[#e8e6e1] dark:border-neutral-800">
           <nav className="flex gap-6" role="tablist">
             {TABS.map((tab) => (
               <button
@@ -82,8 +82,8 @@ function AdminDashboard() {
                 onClick={() => setActiveTab(tab.key)}
                 className={`pb-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
                   activeTab === tab.key
-                    ? 'border-cyan-500 text-cyan-400'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-300 hover:border-neutral-600'
+                    ? 'border-accent-800 text-accent-800 dark:border-accent-400 dark:text-accent-300'
+                    : 'border-transparent text-[#6b6b6b] hover:text-[#3a3a3a] hover:border-[#e0ddd6] dark:hover:text-neutral-300 dark:hover:border-neutral-600'
                 }`}
               >
                 {tab.label}

@@ -8,9 +8,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants = {
-  primary: 'bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white shadow-lg shadow-cyan-600/20',
-  secondary: 'bg-neutral-800 hover:bg-neutral-700 text-neutral-100 border border-neutral-700',
-  ghost: 'hover:bg-neutral-800 text-neutral-400 hover:text-neutral-100',
+  primary: 'bg-accent-800 hover:bg-accent-900 text-white shadow-sm',
+  secondary: 'bg-[#f0efed] hover:bg-[#e8e6e1] text-neutral-700 border border-[#e8e6e1] dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-neutral-100 dark:border-neutral-700',
+  ghost: 'hover:bg-[#f0efed] text-neutral-500 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-100',
   danger: 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/20',
 };
 
@@ -27,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       disabled={disabled || loading}
       className={clsx(
         'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-neutral-900',
         'disabled:opacity-50 disabled:cursor-not-allowed',
         variants[variant],
         sizes[size],

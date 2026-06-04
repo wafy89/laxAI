@@ -347,21 +347,21 @@ export function Chat() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h2 className="text-xl font-semibold text-neutral-200">AI not configured</h2>
-          <p className="mt-2 text-sm text-neutral-500">Set your OpenAI API key to start chatting.</p>
+          <h2 className="text-xl font-semibold text-[#3a3a3a] dark:text-neutral-200">AI not configured</h2>
+          <p className="mt-2 text-sm text-[#6b6b6b] dark:text-neutral-500">Set your OpenAI API key to start chatting.</p>
         </div>
       );
     }
 
     return (
       <div className="text-center">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-600/20 text-cyan-400">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-accent-100 text-accent-700 dark:bg-accent-800/20 dark:text-accent-300">
           <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
         </div>
-        <h2 className="text-xl font-semibold text-neutral-200">How can I help you?</h2>
-        <p className="mt-2 text-sm text-neutral-500">
+        <h2 className="text-xl font-semibold text-[#3a3a3a] dark:text-neutral-200">How can I help you?</h2>
+        <p className="mt-2 text-sm text-[#6b6b6b] dark:text-neutral-500">
           Ask a legal question, upload a document, or get AI-powered assistance.
         </p>
       </div>
@@ -379,31 +379,31 @@ export function Chat() {
   return (
     <div className="flex h-full flex-row">
       <div className="flex flex-1 flex-col min-w-0">
-      <div className="flex items-center justify-between border-b border-neutral-800 px-6 py-3 shrink-0">
+      <div className="flex items-center justify-between border-b border-[#e8e6e1] px-6 py-3 shrink-0 dark:border-neutral-800">
         <div className="flex items-center gap-3">
           {/* Session dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => { setDropdownOpen(!dropdownOpen); setRenamingId(null); }}
-              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-neutral-100 hover:bg-neutral-800 transition-colors"
+              className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-[#3a3a3a] hover:bg-[#f0efed] transition-colors dark:text-neutral-100 dark:hover:bg-neutral-800"
             >
-              <svg className="h-4 w-4 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-[#9a948c] dark:text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
               </svg>
               <span className="max-w-[200px] truncate">
                 {currentSession?.title || 'Chat'}
               </span>
-              <svg className="h-3.5 w-3.5 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-3.5 w-3.5 text-[#9a948c]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
 
             {dropdownOpen && (
-              <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-neutral-800 bg-neutral-900 shadow-xl">
+              <div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-lg border border-[#e8e6e1] bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900">
                 <div className="p-1.5">
                   <button
                     onClick={handleNewSession}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 transition-colors"
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-[#6b6b6b] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors"
                   >
                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -412,11 +412,11 @@ export function Chat() {
                   </button>
                 </div>
 
-                <div className="border-t border-neutral-800" />
+                <div className="border-t border-[#e8e6e1] dark:border-neutral-800" />
 
                 <div className="max-h-64 overflow-y-auto p-1.5">
                   {sessions.length === 0 ? (
-                    <div className="px-3 py-2 text-xs text-neutral-600">No sessions yet</div>
+                    <div className="px-3 py-2 text-xs text-[#6b6b6b] dark:text-neutral-600">No sessions yet</div>
                   ) : (
                     sessions.map((session) => (
                       <div
@@ -425,8 +425,8 @@ export function Chat() {
                         className={clsx(
                           'group flex items-center rounded-md px-3 py-2 text-sm cursor-pointer transition-colors',
                           session.id === sessionId
-                            ? 'bg-neutral-800 text-neutral-200'
-                            : 'text-neutral-500 hover:bg-neutral-800/60 hover:text-neutral-300',
+                            ? 'bg-[#f0efed] text-[#3a3a3a] dark:bg-neutral-800 dark:text-neutral-200'
+                            : 'text-[#6b6b6b] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:text-neutral-500 dark:hover:bg-neutral-800/60 dark:hover:text-neutral-300',
                         )}
                       >
                         {renamingId === session.id ? (
@@ -448,7 +448,7 @@ export function Chat() {
                         <div className="ml-2 hidden gap-0.5 group-hover:flex">
                           <button
                             onClick={(e) => handleStartRename(e, session)}
-                            className="rounded p-0.5 text-neutral-600 hover:text-neutral-300"
+                            className="rounded p-0.5 text-[#9a948c] hover:text-[#3a3a3a] dark:text-neutral-600 dark:hover:text-neutral-300"
                             title="Rename"
                           >
                             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -457,7 +457,7 @@ export function Chat() {
                           </button>
                           <button
                             onClick={(e) => handleDeleteSession(e, session.id)}
-                            className="rounded p-0.5 text-neutral-600 hover:text-red-400"
+                            className="rounded p-0.5 text-[#9a948c] hover:text-red-500 dark:text-neutral-600 dark:hover:text-red-400"
                             title="Delete"
                           >
                             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -483,7 +483,7 @@ export function Chat() {
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl px-4 py-6">
+        <div className="mx-auto max-w-2xl px-4 py-6">
           {!historyLoaded ? (
             <div className="flex justify-center py-20">
               <Spinner />
@@ -502,7 +502,7 @@ export function Chat() {
                   )}
                 >
                   {msg.role === 'assistant' && !msg.content ? (
-                    <div className="flex items-center gap-2 text-sm text-neutral-500">
+                      <div className="flex items-center gap-2 text-sm text-[#9a948c]">
                       <Spinner size="sm" />
                       Thinking...
                     </div>
@@ -563,8 +563,8 @@ export function Chat() {
             className={clsx(
               'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
               isPrivate
-                ? 'bg-amber-600/20 text-amber-400'
-                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
+              ? 'bg-amber-50 text-amber-700 dark:bg-amber-600/20 dark:text-amber-400'
+              : 'text-[#6b6b6b] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:hover:bg-neutral-800 dark:hover:text-neutral-300',
             )}
             title={isPrivate ? 'Private — history auto-clears after 1h of inactivity' : 'Public — click to switch to Private'}
           >
@@ -580,35 +580,35 @@ export function Chat() {
             )}
             <span>{isPrivate ? 'Private' : 'Public'}</span>
           </button>
-          <div className="h-3 w-px bg-neutral-800" />
+          <div className="h-3 w-px bg-[#e0ddd6] dark:bg-neutral-800" />
           <button
             onClick={() => setFactsOpen(!factsOpen)}
             className={clsx(
               'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
               factsOpen
-                ? 'bg-accent-600/20 text-accent-400'
-                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
+              ? 'bg-accent-50 text-accent-700 dark:bg-accent-600/20 dark:text-accent-400'
+              : 'text-[#6b6b6b] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:hover:bg-neutral-800 dark:hover:text-neutral-300',
             )}
             title="Toggle facts panel"
           >
             <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <span className="text-neutral-500">Facts</span>
+            <span className="text-[#6b6b6b] dark:text-neutral-500">Facts</span>
             {excludedFactIds.length > 0 && (
               <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500/20 text-[8px] text-amber-400">
                 {excludedFactIds.length}
               </span>
             )}
           </button>
-          <div className="h-3 w-px bg-neutral-800" />
+          <div className="h-3 w-px bg-[#e0ddd6] dark:bg-neutral-800" />
           <button
             onClick={clearChat}
             className={clsx(
               'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
               messages.length === 0
-                ? 'text-neutral-700 cursor-not-allowed'
-                : 'text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300',
+                ? 'text-[#b0aaa2]'
+                : 'text-[#6b6b6b] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:hover:bg-neutral-800 dark:hover:text-neutral-300',
             )}
             title="Clear chat messages"
             disabled={messages.length === 0}
@@ -622,24 +622,24 @@ export function Chat() {
       </div>
 
       {factsOpen && (
-      <aside className="w-96 shrink-0 border-l border-neutral-800 flex flex-col bg-neutral-950">
-        <div className="border-b border-neutral-800 px-4 py-3 shrink-0">
+      <aside className="w-96 shrink-0 border-l border-[#e8e6e1] flex flex-col bg-white dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="border-b border-[#e8e6e1] px-4 py-3 shrink-0 dark:border-neutral-800">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-neutral-200">User Facts</p>
+            <p className="text-xs font-medium text-[#3a3a3a] dark:text-neutral-200">User Facts</p>
             <button
               onClick={() => setFactsOpen(false)}
-              className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-300 transition-colors"
+              className="rounded-lg p-1 text-[#9a948c] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-300 transition-colors"
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
           </div>
-          <p className="mt-1 text-[10px] leading-tight text-neutral-500">Info the agent tracks about you to keep context across sessions. Uncheck to exclude from this chat.</p>
+          <p className="mt-1 text-[10px] leading-tight text-[#6b6b6b] dark:text-neutral-500">Info the agent tracks about you to keep context across sessions. Uncheck to exclude from this chat.</p>
         </div>
         <div className="flex-1 overflow-y-auto p-2">
           {facts.length === 0 ? (
-            <div className="px-3 py-8 text-center text-xs text-neutral-600">
+            <div className="px-3 py-8 text-center text-xs text-[#6b6b6b] dark:text-neutral-600">
               No facts saved yet. Chat with the AI to build your profile.
             </div>
           ) : (
@@ -647,34 +647,34 @@ export function Chat() {
               {facts.map((fact) => (
                 <label
                   key={fact.id}
-                  className="flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 hover:bg-neutral-800 transition-colors"
+                  className="flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 hover:bg-[#f0efed] dark:hover:bg-neutral-800 transition-colors"
                 >
                   <input
                     type="checkbox"
                     checked={!excludedFactIds.includes(fact.id)}
                     onChange={() => toggleFactExclusion(fact.id)}
-                    className="mt-0.5 h-4 w-4 rounded border-neutral-700 bg-neutral-800 text-accent-500 focus:ring-accent-400/30 shrink-0"
+                    className="mt-0.5 h-4 w-4 rounded border-[#e0ddd6] bg-white text-accent-500 focus:ring-accent-400/30 shrink-0 dark:border-neutral-700 dark:bg-neutral-800"
                   />
                   <div className="min-w-0 flex-1">
                     <span className={clsx(
                       'rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider',
-                      fact.category === 'profile' && 'bg-brand-600/20 text-brand-400',
-                      fact.category === 'language' && 'bg-accent-600/20 text-accent-400',
-                      fact.category === 'exchange' && 'bg-neutral-700 text-neutral-400',
+                      fact.category === 'profile' && 'bg-brand-100 text-brand-700 dark:bg-brand-600/20 dark:text-brand-400',
+                      fact.category === 'language' && 'bg-accent-100 text-accent-700 dark:bg-accent-600/20 dark:text-accent-400',
+                      fact.category === 'exchange' && 'bg-[#f0efed] text-[#5a5a5a] dark:bg-neutral-700 dark:text-neutral-400',
                     )}>
                       {fact.label}
                     </span>
-                    <p className="mt-0.5 text-xs text-neutral-400">{fact.content}</p>
+                    <p className="mt-0.5 text-xs text-[#5a5a5a] dark:text-neutral-400">{fact.content}</p>
                   </div>
                 </label>
               ))}
             </div>
           )}
         </div>
-        <div className="border-t border-neutral-800 px-4 py-2 shrink-0">
+        <div className="border-t border-[#e8e6e1] px-4 py-2 shrink-0 dark:border-neutral-800">
           <a
             href="/saved-info"
-            className="text-[10px] text-accent-500 hover:text-accent-400 transition-colors"
+            className="text-[10px] text-accent-600 hover:text-accent-500 dark:text-accent-400 dark:hover:text-accent-300 transition-colors"
           >
             Manage all facts →
           </a>

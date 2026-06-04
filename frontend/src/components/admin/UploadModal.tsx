@@ -171,18 +171,18 @@ function UploadForm({ file, uploading, onFileChange, onCancel, onUpload, inputRe
   return (
     <div className="space-y-4">
       <div
-        className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 p-8 transition-colors hover:border-cyan-500 hover:bg-cyan-600/5"
+        className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e0ddd6] p-8 transition-colors hover:border-accent-500 hover:bg-accent-50 dark:border-neutral-700 dark:hover:bg-accent-800/10"
         onClick={() => inputRef.current?.click()}
       >
-        <svg className="mb-3 h-10 w-10 text-neutral-600" fill="none" viewBox="0 0 24 24"
+        <svg className="mb-3 h-10 w-10 text-[#9a948c]" fill="none" viewBox="0 0 24 24"
              stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                 d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
         </svg>
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-[#6b6b6b]">
           {file ? file.name : 'Click to select a PDF or text file'}
         </p>
-        <p className="mt-1 text-xs text-neutral-600">Max 100MB</p>
+        <p className="mt-1 text-xs text-[#9a948c]">Max 100MB</p>
         <input
           ref={inputRef}
           type="file"
@@ -193,10 +193,10 @@ function UploadForm({ file, uploading, onFileChange, onCancel, onUpload, inputRe
       </div>
 
       {file && (
-        <div className="rounded-lg bg-neutral-800/50 px-4 py-3 text-sm">
+        <div className="rounded-lg bg-[#f5f4f1] px-4 py-3 text-sm dark:bg-neutral-800/50">
           <div className="flex items-center justify-between">
-            <span className="truncate text-neutral-300">{file.name}</span>
-            <span className="ml-2 shrink-0 text-neutral-500">{formatBytes(file.size)}</span>
+            <span className="truncate text-[#3a3a3a] dark:text-neutral-300">{file.name}</span>
+            <span className="ml-2 shrink-0 text-[#6b6b6b] dark:text-neutral-500">{formatBytes(file.size)}</span>
           </div>
         </div>
       )}

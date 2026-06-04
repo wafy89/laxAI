@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-brand-50: #f5f3ff;
   --color-brand-100: #ede9fe;
@@ -13,17 +15,17 @@
   --color-brand-900: #4c1d95;
   --color-brand-950: #2e1065;
 
-  --color-accent-50: #ecfeff;
-  --color-accent-100: #cffafe;
-  --color-accent-200: #a5f3fc;
-  --color-accent-300: #67e8f9;
-  --color-accent-400: #22d3ee;
-  --color-accent-500: #06b6d4;
-  --color-accent-600: #0891b2;
-  --color-accent-700: #0e7490;
-  --color-accent-800: #155e75;
-  --color-accent-900: #164e63;
-  --color-accent-950: #083344;
+  --color-accent-50: #f0f4f8;
+  --color-accent-100: #d9e2ec;
+  --color-accent-200: #bcccdc;
+  --color-accent-300: #9fb3c8;
+  --color-accent-400: #829ab1;
+  --color-accent-500: #627d98;
+  --color-accent-600: #486581;
+  --color-accent-700: #334e68;
+  --color-accent-800: #1e3a5f;
+  --color-accent-900: #162d4a;
+  --color-accent-950: #0d1b2a;
 
   --color-surface-50: #fafafa;
   --color-surface-100: #f5f5f5;
@@ -43,8 +45,13 @@
   scrollbar-color: #404040 transparent;
 }
 
+html:not(.dark) * {
+  scrollbar-color: #c4c0ba transparent;
+}
+
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  @apply bg-[#faf9f7] text-[#3a3a3a] dark:bg-neutral-950 dark:text-neutral-100;
 }
 
 .chat-message-enter {
@@ -74,60 +81,4 @@ body {
   75% { content: '...'; }
 }
 
-@keyframes gradient {
-  0% { background-position: 0% center; }
-  50% { background-position: 100% center; }
-  100% { background-position: 0% center; }
-}
 
-.animate-gradient {
-  animation: gradient 4s ease infinite;
-}
-
-@keyframes logo-stack {
-  0%, 100% { transform: scale(1); }
-  45% { transform: scale(1); }
-  48% { transform: scale(0.92); }
-  52% { transform: scale(0.92); }
-  55% { transform: scale(1); }
-}
-
-.animate-logo-stack {
-  animation: logo-stack 5s ease-in-out infinite;
-}
-
-@keyframes logo-path-1 {
-  0%, 100% { transform: translateY(0); }
-  45% { transform: translateY(0); }
-  48% { transform: translateY(3px); }
-  52% { transform: translateY(3px); }
-  55% { transform: translateY(0); }
-}
-
-.animate-logo-path-1 {
-  animation: logo-path-1 5s ease-in-out infinite;
-}
-
-@keyframes logo-path-2 {
-  0%, 100% { transform: translateY(0); }
-  45% { transform: translateY(0); }
-  48% { transform: translateY(-3px); }
-  52% { transform: translateY(-3px); }
-  55% { transform: translateY(0); }
-}
-
-.animate-logo-path-2 {
-  animation: logo-path-2 5s ease-in-out infinite;
-}
-
-@keyframes logo-path-3 {
-  0%, 100% { opacity: 1; }
-  45% { opacity: 1; }
-  48% { opacity: 0.4; }
-  52% { opacity: 0.4; }
-  55% { opacity: 1; }
-}
-
-.animate-logo-path-3 {
-  animation: logo-path-3 5s ease-in-out infinite;
-}

@@ -70,7 +70,7 @@ export function UploadedFilesCard({ files, loading, error, onRefresh }: Uploaded
     <Card className="mb-6">
       <CardHeader>
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-neutral-200">Uploaded Files</h2>
+          <h2 className="text-sm font-semibold text-[#3a3a3a] dark:text-neutral-200">Uploaded Files</h2>
           <Button variant="ghost" size="sm" onClick={onRefresh} loading={loading}>
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
@@ -88,27 +88,27 @@ export function UploadedFilesCard({ files, loading, error, onRefresh }: Uploaded
         ) : error ? (
           <AlertBanner variant="error">{error}</AlertBanner>
         ) : files.length === 0 ? (
-          <p className="text-sm text-neutral-600">No files uploaded yet.</p>
+          <p className="text-sm text-[#6b6b6b] dark:text-neutral-600">No files uploaded yet.</p>
         ) : (
           <div className="space-y-3">
             {files.map((file) => (
               <div
                 key={file.id}
-                className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4"
+                className="rounded-lg border border-[#e8e6e1] bg-[#faf9f7] p-4 dark:border-neutral-800 dark:bg-neutral-900/50"
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="truncate text-sm font-medium text-neutral-200">
+                  <h3 className="truncate text-sm font-medium text-[#3a3a3a] dark:text-neutral-200">
                     {file.original_filename}
                   </h3>
                   <StatusBadge status={file.embedding_status} />
                 </div>
-                <div className="flex flex-wrap gap-1.5 text-xs text-neutral-500">
+                <div className="flex flex-wrap gap-1.5 text-xs text-[#6b6b6b] dark:text-neutral-500">
                   <span>{formatBytes(file.size_bytes)}</span>
                   <span className="text-neutral-700">·</span>
                   <span>{new Date(file.uploaded_at).toLocaleString()}</span>
                   {file.error_message && (
                     <>
-                      <span className="text-neutral-700">·</span>
+                  <span className="text-[#d4d0c8] dark:text-neutral-700">·</span>
                       <span className="text-red-400">{file.error_message}</span>
                     </>
                   )}
