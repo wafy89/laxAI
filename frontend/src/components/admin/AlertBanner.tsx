@@ -8,8 +8,8 @@ interface AlertBannerProps {
 }
 
 const styles: Record<AlertBannerProps['variant'], string> = {
-  success: 'border-emerald-800/50 bg-emerald-900/20 text-emerald-400',
-  error: 'border-red-800/50 bg-red-900/20 text-red-400',
+  success: 'border-emerald-300 bg-emerald-50 text-emerald-600 dark:border-emerald-800/50 dark:bg-emerald-900/20 dark:text-emerald-400',
+  error: 'border-red-300 bg-red-50 text-red-600 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-400',
 };
 
 export function AlertBanner({ children, variant, className }: AlertBannerProps) {

@@ -38,7 +38,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
           {hasFile && (
             <button
               onClick={() => setShowFileDialog(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-neutral-700/50 px-3 py-1.5 text-xs text-accent-400 hover:bg-neutral-700 transition-colors"
+              className="flex items-center gap-1.5 rounded-lg bg-[#f0efed] px-3 py-1.5 text-xs text-accent-600 hover:bg-[#e8e6e1] dark:bg-neutral-700/50 dark:text-accent-400 dark:hover:bg-neutral-700 transition-colors"
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -52,7 +52,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
               'rounded-2xl px-4 py-3 text-sm leading-relaxed',
               isUser
                 ? 'bg-gradient-to-r from-cyan-600 to-cyan-500 text-white rounded-br-md'
-                : 'bg-neutral-800 text-neutral-200 rounded-bl-md',
+                : 'bg-[#f0efed] text-[#3a3a3a] rounded-bl-md dark:bg-neutral-800 dark:text-neutral-200',
             )}
           >
             <p className="whitespace-pre-wrap">{displayText}</p>
@@ -62,7 +62,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
             <div className="w-full">
               <button
                 onClick={() => setShowCitations(!showCitations)}
-                className="flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-300 transition-colors"
+                className="flex items-center gap-1.5 text-xs text-[#9a948c] hover:text-[#6b6b6b] dark:hover:text-neutral-300 transition-colors"
               >
                 <svg className={clsx('h-3 w-3 transition-transform', showCitations && 'rotate-90')} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -81,7 +81,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
         </div>
 
         {isUser && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-700 text-neutral-300">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e8e6e1] text-[#6b6b6b] dark:bg-neutral-700 dark:text-neutral-300">
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>

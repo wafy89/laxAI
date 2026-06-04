@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-brand-50: #f5f3ff;
   --color-brand-100: #ede9fe;
@@ -43,8 +45,13 @@
   scrollbar-color: #404040 transparent;
 }
 
+html:not(.dark) * {
+  scrollbar-color: #c4c0ba transparent;
+}
+
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  @apply bg-[#faf9f7] text-[#3a3a3a] dark:bg-neutral-950 dark:text-neutral-100;
 }
 
 .chat-message-enter {

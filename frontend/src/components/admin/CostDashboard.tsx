@@ -87,25 +87,25 @@ export function CostDashboard() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <h2 className="text-sm font-semibold text-neutral-200">Cost Overview</h2>
+          <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">Cost Overview</h2>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-3 gap-4">
-            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900/50">
               <p className="text-xs text-neutral-500">Total Cost (all time)</p>
-              <p className="mt-1 text-2xl font-semibold text-neutral-100">
+              <p className="mt-1 text-2xl font-semibold text-neutral-800 dark:text-neutral-100">
                 {costData ? formatCost(costData.total_cost) : '—'}
               </p>
             </div>
-            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900/50">
               <p className="text-xs text-neutral-500">Total Tokens</p>
-              <p className="mt-1 text-2xl font-semibold text-neutral-100">
+              <p className="mt-1 text-2xl font-semibold text-neutral-800 dark:text-neutral-100">
                 {costData ? formatTokens(costData.total_tokens) : '—'}
               </p>
             </div>
-            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900/50">
               <p className="text-xs text-neutral-500">Total LLM Calls</p>
-              <p className="mt-1 text-2xl font-semibold text-neutral-100">
+              <p className="mt-1 text-2xl font-semibold text-neutral-800 dark:text-neutral-100">
                 {costData ? costData.total_calls.toLocaleString() : '—'}
               </p>
             </div>
@@ -116,7 +116,7 @@ export function CostDashboard() {
       {costData?.this_month?.days && costData.this_month.days.length > 0 && (
         <Card>
           <CardHeader>
-            <h2 className="text-sm font-semibold text-neutral-200">
+            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
               This Month — {formatCost(costData.this_month.total_cost)} total
             </h2>
           </CardHeader>
@@ -134,7 +134,7 @@ export function CostDashboard() {
                       className={clsx('w-full min-w-[4px] rounded-sm transition-colors', isMax ? 'bg-cyan-400' : 'bg-cyan-500')}
                       style={{ height: barH + 'px' }}
                     />
-                    <span className="mt-1 text-[10px] text-neutral-600"
+                    <span className="mt-1 text-[10px] text-[#6b6b6b]"
                       style={{ writingMode: 'vertical-lr', textOrientation: 'mixed', fontSize: '8px' }}>
                       {day.date.slice(5)}
                     </span>
@@ -149,12 +149,12 @@ export function CostDashboard() {
       {costData && costData.by_model.length > 0 && (
         <Card>
           <CardHeader>
-            <h2 className="text-sm font-semibold text-neutral-200">By Model</h2>
+            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">By Model</h2>
           </CardHeader>
           <CardContent>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-neutral-800 text-left text-xs text-neutral-500">
+                <tr className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
                   <th className="pb-2 font-medium">Model</th>
                   <th className="pb-2 font-medium text-right">Cost</th>
                   <th className="pb-2 font-medium text-right">Tokens</th>
@@ -163,11 +163,11 @@ export function CostDashboard() {
               </thead>
               <tbody>
                 {costData.by_model.map((m) => (
-                  <tr key={m.model} className="border-b border-neutral-800/50">
-                    <td className="py-2 text-neutral-200 font-mono text-xs">{m.model}</td>
-                    <td className="py-2 text-right text-neutral-300">{formatCost(m.cost)}</td>
-                    <td className="py-2 text-right text-neutral-300">{formatTokens(m.tokens)}</td>
-                    <td className="py-2 text-right text-neutral-300">{m.calls.toLocaleString()}</td>
+                  <tr key={m.model} className="border-b border-neutral-200/50 dark:border-neutral-800/50">
+                    <td className="py-2 text-neutral-800 font-mono text-xs dark:text-neutral-200">{m.model}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatCost(m.cost)}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatTokens(m.tokens)}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{m.calls.toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -179,12 +179,12 @@ export function CostDashboard() {
       {costData && costData.by_call_type.length > 0 && (
         <Card>
           <CardHeader>
-            <h2 className="text-sm font-semibold text-neutral-200">By Call Type</h2>
+            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">By Call Type</h2>
           </CardHeader>
           <CardContent>
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-neutral-800 text-left text-xs text-neutral-500">
+                <tr className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
                   <th className="pb-2 font-medium">Call Type</th>
                   <th className="pb-2 font-medium text-right">Cost</th>
                   <th className="pb-2 font-medium text-right">Tokens</th>
@@ -193,11 +193,11 @@ export function CostDashboard() {
               </thead>
               <tbody>
                 {costData.by_call_type.map((ct) => (
-                  <tr key={ct.call_type} className="border-b border-neutral-800/50">
-                    <td className="py-2 text-neutral-200 font-mono text-xs">{ct.call_type}</td>
-                    <td className="py-2 text-right text-neutral-300">{formatCost(ct.cost)}</td>
-                    <td className="py-2 text-right text-neutral-300">{formatTokens(ct.tokens)}</td>
-                    <td className="py-2 text-right text-neutral-300">{ct.calls.toLocaleString()}</td>
+                  <tr key={ct.call_type} className="border-b border-neutral-200/50 dark:border-neutral-800/50">
+                    <td className="py-2 text-neutral-800 font-mono text-xs dark:text-neutral-200">{ct.call_type}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatCost(ct.cost)}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatTokens(ct.tokens)}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{ct.calls.toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -209,7 +209,7 @@ export function CostDashboard() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-neutral-200">Model Configuration</h2>
+            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">Model Configuration</h2>
             <Button size="sm" onClick={handleSaveModels} loading={saving}>
               Save
             </Button>
@@ -217,29 +217,29 @@ export function CostDashboard() {
         </CardHeader>
         <CardContent>
           {saveSuccess && (
-            <div className="mb-3 rounded bg-green-900/50 px-3 py-2 text-xs text-green-400">
+            <div className="mb-3 rounded bg-green-50 px-3 py-2 text-xs text-green-600 dark:bg-green-900/50 dark:text-green-400">
               Models updated successfully
             </div>
           )}
           {saveError && <AlertBanner variant="error">{saveError}</AlertBanner>}
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-neutral-400">Chat Model</label>
+              <label className="mb-1 block text-xs font-medium text-neutral-500 dark:text-neutral-400">Chat Model</label>
               <input
                 type="text"
                 value={chatModel}
                 onChange={(e) => setChatModel(e.target.value)}
-                className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-200 placeholder-neutral-600 focus:border-cyan-600 focus:outline-none"
+                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-cyan-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
                 placeholder="llama-3.3-70b-versatile"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-neutral-400">Extractor Model</label>
+              <label className="mb-1 block text-xs font-medium text-neutral-500 dark:text-neutral-400">Extractor Model</label>
               <input
                 type="text"
                 value={extractorModel}
                 onChange={(e) => setExtractorModel(e.target.value)}
-                className="w-full rounded border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-200 placeholder-neutral-600 focus:border-cyan-600 focus:outline-none"
+                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-cyan-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
                 placeholder="llama-3.1-8b-instant"
               />
             </div>
@@ -248,7 +248,7 @@ export function CostDashboard() {
       </Card>
 
       {costData && costData.total_calls === 0 && (
-        <p className="text-center text-sm text-neutral-600">No LLM usage recorded yet. Start a chat to see tracking data.</p>
+        <p className="text-center text-sm text-[#6b6b6b] dark:text-neutral-600">No LLM usage recorded yet. Start a chat to see tracking data.</p>
       )}
     </div>
   );

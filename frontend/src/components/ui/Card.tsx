@@ -11,8 +11,8 @@ export function Card({ children, className, hover }: CardProps) {
   return (
     <div
       className={clsx(
-        'rounded-xl border border-neutral-800 bg-neutral-900/50 backdrop-blur-sm',
-        hover && 'transition-all duration-150 hover:border-neutral-700 hover:bg-neutral-900',
+        'rounded-xl border border-[#e8e6e1] bg-white dark:border-neutral-800 dark:bg-neutral-900/50',
+        hover && 'transition-all duration-150 hover:border-[#ddd9d2] dark:hover:border-neutral-700 hover:bg-[#f8f7f5] dark:hover:bg-neutral-900',
         className,
       )}
     >
@@ -23,7 +23,7 @@ export function Card({ children, className, hover }: CardProps) {
 
 export function CardHeader({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={clsx('border-b border-neutral-800 px-5 py-4', className)}>
+    <div className={clsx('border-b border-[#e8e6e1] px-5 py-4 dark:border-neutral-800', className)}>
       {children}
     </div>
   );
