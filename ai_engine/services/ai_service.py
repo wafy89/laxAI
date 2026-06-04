@@ -245,19 +245,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             )
         add_user_message_deduplicated(message_history, user_msg)
 
-        from ai_engine.agent.tools.file_tools import (
-            set_uploaded_file_content,
-            get_uploaded_file_content,
-            has_uploaded_file,
-        )
-        set_uploaded_file_content(user_id, file_context)
-
-        if file_context.strip():
-            effective_file = file_context.strip()
-        elif has_uploaded_file(user_id):
-            effective_file = get_uploaded_file_content(user_id)
-        else:
-            effective_file = ""
+        effective_file = file_context.strip() if file_context else ""
 
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)

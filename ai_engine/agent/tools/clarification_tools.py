@@ -1,7 +1,7 @@
 import json
 from langchain_core.tools import BaseTool, tool
 from ai_engine.services.ai_service import refine_needed_info_questions
-from ai_engine.agent.tools.file_tools import _get_tool_user_id, has_uploaded_file
+from ai_engine.agent.tools.file_tools import has_file_uploaded_flag
 
 
 @tool()
@@ -15,8 +15,7 @@ def ask_for_clarifying_information(questions_json_list: str, user_prompt: str = 
     Returns a JSON string indicating needs_more_info and a list of refined questions.
     """
     # If a file is uploaded, don't ask for clarification — the file provides sufficient context
-    user_id = _get_tool_user_id()
-    if user_id and has_uploaded_file(user_id):
+    if has_file_uploaded_flag():
         return json.dumps({
             "needs_more_info": False,
             "message": "A file has already been uploaded with context. Answer directly from the file content without asking for clarification."

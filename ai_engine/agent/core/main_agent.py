@@ -9,7 +9,7 @@ from langchain_core.tools import BaseTool
 from langchain_groq import ChatGroq
 
 from ai_engine.agent.tools.clarification_tools import ask_for_clarifying_information
-from ai_engine.agent.tools.file_tools import _set_tool_user_id, set_uploaded_file_content
+from ai_engine.agent.tools.file_tools import set_file_uploaded_flag, set_file_content
 from ai_engine.agent.tools.rag_tools import search_german_legal_documents
 from ai_engine.prompts.agent_prompts.agent_system_prompt import AGENT_SYSTEM_PROMPT
 from ai_engine.services.ai_service import build_citations as sync_build_citations, build_needs_more_info_answer, extract_needed_info, normalize_response_contract, retrieve_context_docs, strip_rag_used_token
@@ -74,17 +74,19 @@ async def run_legal_assistant_agent(
     if needed_info_from_prev is None:
         needed_info_from_prev = []
 
-    # Store file content for this session (or clear if no file)
-    set_uploaded_file_content(user_id, file_context)
+    effective_file = file_context.strip() if file_context else ""
 
-    # Resolve effective file content: current upload > stored session file > empty
-    from ai_engine.agent.tools.file_tools import get_uploaded_file_content, has_uploaded_file
-    if file_context.strip():
-        effective_file = file_context.strip()
-    elif has_uploaded_file(user_id):
-        effective_file = get_uploaded_file_content(user_id)
-    else:
-        effective_file = ""
+    # Detect whether a file was uploaded in chat history for clarification tool short-circuit
+    has_file = bool(effective_file)
+    if not has_file:
+        for msg in chat_history:
+            content = str(msg.content)
+            if "[Uploaded File Content]" in content or "FILE CONTENT:" in content:
+                has_file = True
+                break
+    set_file_uploaded_flag(has_file)
+    if effective_file:
+        set_file_content(effective_file)
 
     full_agent_history_for_input: List[BaseMessage] = []
 
@@ -119,10 +121,6 @@ async def run_legal_assistant_agent(
         full_agent_history_for_input.append(SystemMessage(content=followup_instruction))
 
     full_agent_history_for_input.extend(chat_history)
-
-    # Let the file-content tool know which user's file to look up.
-    # The LLM cannot supply the user_id itself, so we set it here before invoke.
-    _set_tool_user_id(user_id)
 
     agent_input_dict = {
         "input": user_prompt,
