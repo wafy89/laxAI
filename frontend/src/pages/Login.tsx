@@ -31,7 +31,7 @@ export function Login() {
     <div className="flex min-h-screen items-center justify-center bg-[#faf9f7] p-4 dark:bg-neutral-950">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-600 to-cyan-500 shadow-lg shadow-cyan-600/30">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent-800 shadow-sm">
             <svg className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
               <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
