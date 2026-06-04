@@ -28,7 +28,7 @@ export function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#faf9f7] p-4 dark:bg-neutral-950">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-600 to-cyan-500 shadow-lg shadow-cyan-600/30">
@@ -38,7 +38,7 @@ export function Login() {
               <path d="M2 12l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-neutral-100">Welcome back</h1>
+          <h1 className="text-2xl font-bold text-[#3a3a3a] dark:text-neutral-100">Welcome back</h1>
           <p className="mt-1 text-sm text-neutral-500">Sign in to your LexAI account</p>
         </div>
 
@@ -46,7 +46,7 @@ export function Login() {
           <CardContent className="p-6">
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
-                <div className="rounded-lg border border-red-800/50 bg-red-900/20 px-4 py-3 text-sm text-red-400">
+                <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-600 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-400">
                   {error}
                 </div>
               )}
@@ -75,9 +75,9 @@ export function Login() {
           </CardContent>
         </Card>
 
-        <p className="mt-6 text-center text-sm text-neutral-600">
+        <p className="mt-6 text-center text-sm text-[#6b6b6b]">
           Don't have an account?{' '}
-          <Link to="/register" className="font-medium text-accent-400 hover:text-accent-300 transition-colors">
+          <Link to="/register" className="font-medium text-accent-600 hover:text-accent-500 dark:text-accent-400 dark:hover:text-accent-300 transition-colors">
             Create one
           </Link>
         </p>

@@ -41,7 +41,7 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
   };
 
   return (
-    <div className="border-t border-neutral-800 bg-neutral-950/80 backdrop-blur-sm">
+    <div className="border-t border-[#e8e6e1] bg-white/80 backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-950/80">
       <div className="mx-auto max-w-3xl px-4 pt-1.5">
         {children}
         {needsInfo && needsInfo.length > 0 && (
@@ -63,7 +63,7 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
             <svg className="h-4 w-4 shrink-0 text-accent-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <span className="truncate text-xs text-neutral-300" title={file.name}>
+            <span className="truncate text-xs text-[#5a5a5a] dark:text-neutral-300" title={file.name}>
               {file.name}
             </span>
             <button
@@ -81,17 +81,17 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
           </div>
         )}
 
-        <div className="flex items-end gap-2 rounded-xl border border-neutral-800 bg-neutral-900 p-2 focus-within:border-accent-600/50 focus-within:ring-1 focus-within:ring-accent-500/20 transition-all">
+        <div className="flex items-end gap-2 rounded-xl border border-[#e8e6e1] bg-[#faf9f7] p-2 focus-within:border-accent-500/50 focus-within:ring-1 focus-within:ring-accent-500/20 transition-all dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex shrink-0 items-center gap-1.5 pl-1">
             <FileUpload onFileSelect={setFile} selectedFile={file} />
-            <div className="h-6 w-px bg-neutral-800" />
+            <div className="h-6 w-px bg-[#e0ddd6] dark:bg-neutral-800" />
             <button
               onClick={() => onModeChange(mode === 'legacy' ? 'agentic' : 'legacy')}
               className={clsx(
                 'rounded-lg px-2 py-1 text-xs font-medium transition-colors',
                 mode === 'agentic'
                   ? 'bg-cyan-900/40 text-cyan-400 border border-cyan-700/50'
-                  : 'bg-neutral-800 text-neutral-400 border border-neutral-700 hover:text-neutral-300',
+                  : 'bg-[#e8e6e1] text-[#6b6b6b] border border-[#ddd9d2] hover:text-[#3a3a3a] dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700 dark:hover:text-neutral-300',
               )}
               title="Toggle chat mode"
             >
@@ -106,7 +106,7 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
             onKeyDown={handleKeyDown}
             placeholder="Type your message..."
             rows={1}
-            className="min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:outline-none"
+            className="min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-[#3a3a3a] placeholder:text-[#a09a92] focus:outline-none dark:text-neutral-100 dark:placeholder:text-neutral-500"
           />
 
           <Button
@@ -123,7 +123,7 @@ export function ChatInput({ onSend, loading, mode, onModeChange, needsInfo, onOp
           </Button>
         </div>
 
-        <p className="mt-2 text-center text-[10px] text-neutral-600">
+        <p className="mt-2 text-center text-[10px] text-[#9a948c] dark:text-neutral-600">
           LexAI may make mistakes. Verify critical legal information.
         </p>
       </div>

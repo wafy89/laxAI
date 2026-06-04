@@ -8,14 +8,14 @@ export function Layout() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-neutral-950">
+      <div className="flex h-screen items-center justify-center bg-[#faf9f7] dark:bg-neutral-950">
         <Spinner size="lg" />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-neutral-950">
+    <div className="flex h-screen overflow-hidden bg-[#faf9f7] dark:bg-neutral-950">
       <Sidebar />
       <main className="flex flex-1 flex-col overflow-hidden">
         <Outlet />

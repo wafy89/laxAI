@@ -46,7 +46,7 @@ export function FileUpload({ onFileSelect, selectedFile }: FileUploadProps) {
             ? 'text-cyan-400 bg-cyan-600/10 border border-cyan-600/30'
             : dragOver
               ? 'border-cyan-500 bg-cyan-600/10 text-cyan-400 border border-dashed'
-              : 'text-neutral-500 hover:text-neutral-400 border border-transparent hover:border-neutral-700',
+              : 'text-[#6b6b6b] hover:text-[#3a3a3a] border border-transparent hover:border-[#e0ddd6] dark:hover:border-neutral-700',
         )}
         title={selectedFile ? selectedFile.name : 'Attach PDF/TXT'}
       >
