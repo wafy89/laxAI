@@ -25,7 +25,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
     <>
       <div className={clsx('chat-message-enter flex gap-3', isUser ? 'justify-end' : 'justify-start')}>
         {!isUser && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-600/30 text-cyan-400">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-100 text-accent-700 dark:bg-accent-800/30 dark:text-accent-300">
             <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
               <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
@@ -38,7 +38,7 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
           {hasFile && (
             <button
               onClick={() => setShowFileDialog(true)}
-              className="flex items-center gap-1.5 rounded-lg bg-[#f0efed] px-3 py-1.5 text-xs text-accent-600 hover:bg-[#e8e6e1] dark:bg-neutral-700/50 dark:text-accent-400 dark:hover:bg-neutral-700 transition-colors"
+              className="flex items-center gap-1.5 rounded-lg bg-[#f0efed] px-3 py-1.5 text-xs text-accent-700 hover:bg-[#e8e6e1] dark:bg-neutral-700/50 dark:text-accent-300 dark:hover:bg-neutral-700 transition-colors"
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -51,8 +51,8 @@ export function ChatMessage({ role, content, citations, fileContent, onViewFile 
             className={clsx(
               'rounded-2xl px-4 py-3 text-sm leading-relaxed',
               isUser
-                ? 'bg-gradient-to-r from-cyan-600 to-cyan-500 text-white rounded-br-md'
-                : 'bg-[#f0efed] text-[#3a3a3a] rounded-bl-md dark:bg-neutral-800 dark:text-neutral-200',
+                ? 'bg-accent-800 text-white'
+                : 'bg-[#f0efed] text-[#3a3a3a] dark:bg-neutral-800 dark:text-neutral-200',
             )}
           >
             <p className="whitespace-pre-wrap">{displayText}</p>

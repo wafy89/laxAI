@@ -131,7 +131,7 @@ export function CostDashboard() {
                     className="group relative flex flex-1 flex-col items-center justify-end mr-1"
                   >
                     <div
-                      className={clsx('w-full min-w-[4px] rounded-sm transition-colors', isMax ? 'bg-cyan-400' : 'bg-cyan-500')}
+                      className={clsx('w-full min-w-[4px] rounded-sm transition-colors', isMax ? 'bg-accent-600' : 'bg-accent-500')}
                       style={{ height: barH + 'px' }}
                     />
                     <span className="mt-1 text-[10px] text-[#6b6b6b]"
@@ -229,7 +229,7 @@ export function CostDashboard() {
                 type="text"
                 value={chatModel}
                 onChange={(e) => setChatModel(e.target.value)}
-                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-cyan-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
+                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-accent-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
                 placeholder="llama-3.3-70b-versatile"
               />
             </div>
@@ -239,7 +239,7 @@ export function CostDashboard() {
                 type="text"
                 value={extractorModel}
                 onChange={(e) => setExtractorModel(e.target.value)}
-                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-cyan-600 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
+                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-accent-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
                 placeholder="llama-3.1-8b-instant"
               />
             </div>

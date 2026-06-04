@@ -82,7 +82,7 @@ function AdminDashboard() {
                 onClick={() => setActiveTab(tab.key)}
                 className={`pb-3 text-sm font-medium transition-colors border-b-2 -mb-px ${
                   activeTab === tab.key
-                    ? 'border-cyan-500 text-cyan-600 dark:text-cyan-400'
+                    ? 'border-accent-800 text-accent-800 dark:border-accent-400 dark:text-accent-300'
                     : 'border-transparent text-[#6b6b6b] hover:text-[#3a3a3a] hover:border-[#e0ddd6] dark:hover:text-neutral-300 dark:hover:border-neutral-600'
                 }`}
               >

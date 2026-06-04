@@ -171,7 +171,7 @@ function UploadForm({ file, uploading, onFileChange, onCancel, onUpload, inputRe
   return (
     <div className="space-y-4">
       <div
-        className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e0ddd6] p-8 transition-colors hover:border-cyan-500 hover:bg-cyan-600/5 dark:border-neutral-700"
+        className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e0ddd6] p-8 transition-colors hover:border-accent-500 hover:bg-accent-50 dark:border-neutral-700 dark:hover:bg-accent-800/10"
         onClick={() => inputRef.current?.click()}
       >
         <svg className="mb-3 h-10 w-10 text-[#9a948c]" fill="none" viewBox="0 0 24 24"

@@ -40,18 +40,16 @@ export function Sidebar() {
 
   return (
     <aside className="flex h-full w-16 flex-col items-center border-r border-[#e8e6e1] bg-white py-4 dark:border-neutral-800 dark:bg-neutral-950 md:w-64 md:items-stretch md:px-4">
-      <div className="mb-8 flex items-center justify-center gap-3 md:justify-start md:px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-cyan-400 shadow-lg shadow-cyan-600/30">
-          <svg className="h-5 w-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-            <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M2 12l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+        <div className="mb-10 flex items-center gap-3 px-2">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-800 shadow-sm">
+            <svg className="h-6 w-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+              <path d="M12 2L2 7l10 5 10-5-10-5z" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 17l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 12l10 5 10-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+          <span className="hidden text-lg font-semibold tracking-tight text-accent-800 dark:text-white md:block">LexAI</span>
         </div>
-        <span className="hidden text-base font-semibold tracking-tight md:block">
-          <span className="bg-gradient-to-r from-cyan-600 to-cyan-500 bg-clip-text text-transparent bg-[length:200%_auto] animate-gradient dark:from-cyan-400 dark:to-cyan-300">LexAI</span>
-        </span>
-      </div>
 
       <nav className="flex flex-col items-center gap-1 md:items-stretch">
         {navItems.filter((item) => item.to !== '/admin' || user?.role === 'admin').map((item) => (
@@ -63,7 +61,7 @@ export function Sidebar() {
                 'flex items-center justify-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150',
                 'md:justify-start',
                 isActive
-                  ? 'bg-cyan-600/20 text-cyan-600 dark:text-cyan-400'
+                  ? 'bg-accent-100 text-accent-800 dark:bg-accent-800/20 dark:text-accent-300'
                   : 'text-[#6b6b6b] hover:bg-[#f0efed] hover:text-[#3a3a3a] dark:hover:bg-neutral-800 dark:hover:text-neutral-200',
               )
             }
