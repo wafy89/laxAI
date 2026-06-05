@@ -98,8 +98,8 @@ export function EmbeddingStatus() {
                       <td className="py-2 text-right text-[#5a5a5a] dark:text-neutral-300">{s.total_chars.toLocaleString()}</td>
                       <td className="py-2 text-[#5a5a5a] dark:text-neutral-300">
                         <div className="flex flex-wrap gap-1">
-                          {s.legal_units.length > 0 ? (
-                            s.legal_units.slice(0, 5).map((unit) => (
+                          {(s.legal_units ?? []).length > 0 ? (
+                            (s.legal_units ?? []).slice(0, 5).map((unit: string) => (
                               <span key={unit} className="inline-block rounded bg-[#f0efed] px-1.5 py-0.5 text-[10px] text-[#5a5a5a] dark:bg-neutral-800 dark:text-neutral-400">
                                 {unit}
                               </span>
@@ -107,8 +107,8 @@ export function EmbeddingStatus() {
                           ) : (
                             <span className="text-neutral-600">—</span>
                           )}
-                          {s.legal_units.length > 5 && (
-                            <span className="text-[10px] text-neutral-600">+{s.legal_units.length - 5} more</span>
+                            {(s.legal_units ?? []).length > 5 && (
+                              <span className="text-[10px] text-neutral-600">+{(s.legal_units ?? []).length - 5} more</span>
                           )}
                         </div>
                       </td>

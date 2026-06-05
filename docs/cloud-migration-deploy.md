@@ -26,6 +26,8 @@ a6f05e5  rate-limit — add in-memory sliding window limiter + wire into chat PO
 a2daf9d  fix — remove _session_files in-memory dict, scan chat history instead
 b3c1bf1  fix — remove @retry_on_lock decorator (PostgreSQL handles concurrency)
 bc6e66b  main — tighten CORS to CORS_ORIGIN env var, clean up imports
+03fd2f6  fix — upload shadowing, vector-store no-op for SQLite, handle PGEngine async import
+77ac3aa  fix — vector-store-info shows file chunks from UploadedFileModel in SQLite mode
 ```
 
 ## Deployment Flow

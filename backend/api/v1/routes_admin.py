@@ -207,6 +207,7 @@ async def get_vector_store_info(
                     sources[f.original_filename or f.filename] = {
                         "chunks": 1,
                         "total_chars": f.size_bytes or 0,
+                        "legal_units": [],
                     }
                     total_chunks += 1
                 return {
@@ -237,6 +238,7 @@ async def get_vector_store_info(
             sources[source] = {
                 "chunks": chunks,
                 "total_chars": total_chars,
+                "legal_units": [],
             }
 
         return {
