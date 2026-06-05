@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: lexai
+    env: docker
+    repo: https://github.com/YOUR_USERNAME/AI-Project
+    branch: main
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: NEON_DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        value: https://lexai.onrender.com
