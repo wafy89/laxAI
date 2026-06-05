@@ -1,26 +1,31 @@
+import contextvars
+
 from langchain_core.tools import BaseTool, tool
 
-# Request-scoped flags, set per-agent-invocation from chat history
-_file_uploaded_flag: bool = False
-_file_content: str = ""
+# Request-scoped context vars — safe for concurrent requests (asyncio/threads)
+_file_uploaded_flag: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "file_uploaded_flag", default=False
+)
+_file_content: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "file_content", default=""
+)
 
 
 def set_file_uploaded_flag(val: bool) -> None:
-    global _file_uploaded_flag
-    _file_uploaded_flag = val
+    _file_uploaded_flag.set(val)
 
 
 def has_file_uploaded_flag() -> bool:
-    return _file_uploaded_flag
+    return _file_uploaded_flag.get()
 
 
 def set_file_content(content: str) -> None:
-    global _file_content
-    _file_content = content
+    _file_content.set(content)
 
 
 def get_file_content() -> str:
-    return _file_content if _file_content else "No file uploaded in this session."
+    content = _file_content.get()
+    return content if content else "No file uploaded in this session."
 
 
 @tool()
