@@ -14,6 +14,7 @@ DOCUMENTS_TABLE = "document_embeddings"
 EMBEDDING_DIM = 384
 
 _IS_SQLITE = str(engine.url).startswith("sqlite")
+_pg_vector_store = None
 
 
 class _NoopVectorStore:
@@ -71,7 +72,11 @@ def delete_documents_by_file_id(file_id: str) -> int:
 
 
 def _get_pg_vector_store():
-    """Create a real PGVectorStore (PostgreSQL only)."""
+    """Create or return cached PGVectorStore (PostgreSQL only)."""
+    global _pg_vector_store
+    if _pg_vector_store is not None:
+        return _pg_vector_store
+
     from langchain_postgres import PGVectorStore
     from langchain_postgres.v2.engine import PGEngine
 
@@ -79,10 +84,10 @@ def _get_pg_vector_store():
     pg_engine = PGEngine.from_connection_string(
         url=str(engine.url),
     )
-    vector_store = PGVectorStore.create(
+    _pg_vector_store = PGVectorStore.create(
         embeddings=embeddings,
         table_name=DOCUMENTS_TABLE,
         engine=pg_engine,
         vector_size=EMBEDDING_DIM,
     )
-    return vector_store
+    return _pg_vector_store
