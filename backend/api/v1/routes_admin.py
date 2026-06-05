@@ -204,16 +204,17 @@ async def get_vector_store_info(
                 sources = {}
                 total_chunks = 0
                 for f in done_files:
+                    chunk_count = f.chunks_count or 1
                     sources[f.original_filename or f.filename] = {
-                        "chunks": 1,
+                        "chunks": chunk_count,
                         "total_chars": f.size_bytes or 0,
                         "legal_units": [],
                     }
-                    total_chunks += 1
+                    total_chunks += chunk_count
                 return {
                     "total_chunks": total_chunks,
                     "sources": sources,
-                    "note": "SQLite mode — chunks estimated from file count (1 chunk per file). PGVector not available."
+                    "note": "SQLite mode — chunks from latest embedding run. PGVector not available."
                 }
 
             result = db.execute(

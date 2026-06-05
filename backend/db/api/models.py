@@ -34,3 +34,4 @@ class UploadedFileModel(Base):
     content_hash = Column(String, nullable=True, index=True)
     embedding_status = Column(String, nullable=False, default="pending")
     error_message = Column(String, nullable=True)
+    chunks_count = Column(Integer, nullable=True)

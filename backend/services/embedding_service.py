@@ -43,7 +43,9 @@ def run_embedding(file_id: str, file_path: str):
                 print(f"[EMBED] Failed for file_id={file_id} error={result['error']}")
             else:
                 record.embedding_status = "done"
-                print(f"[EMBED] Finished for file_id={file_id} chunks={result.get('chunks_added', 0)}")
+                chunks_count = result.get("chunks_added", 0)
+                record.chunks_count = chunks_count
+                print(f"[EMBED] Finished for file_id={file_id} chunks={chunks_count}")
             db.commit()
     except Exception as e:
         print(f"[EMBED] Exception for file_id={file_id} error={e}")

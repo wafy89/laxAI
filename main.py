@@ -22,6 +22,15 @@ from backend.db.engine import engine, Base
 
 Base.metadata.create_all(bind=engine)
 
+# Migration: add chunks_count column if missing
+import sqlalchemy as sa
+try:
+    with engine.connect() as conn:
+        conn.execute(sa.text("ALTER TABLE uploaded_files ADD COLUMN chunks_count INTEGER"))
+        conn.commit()
+except Exception:
+    pass  # column already exists
+
 
 async def _periodic_private_cleanup(interval: int = 300):
     """Every 5 minutes, clear private sessions inactive for >1 hour."""
