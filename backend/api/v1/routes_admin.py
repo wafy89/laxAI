@@ -21,7 +21,7 @@ class ModelUpdateRequest(BaseModel):
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
-async def upload_file(
+async def admin_upload_file(
         file: UploadFile = File(...),
         current_user: UserModel = Depends(get_current_admin_user),
         db: Session = Depends(get_db),
@@ -50,17 +50,6 @@ async def upload_file(
     if existing:
         return existing_record_response(existing)
 
-    # Safe filename (cross-platform)
-    safe_filename = os.path.basename(file.filename.replace(" ", "_"))
-    file_path = os.path.join(UPLOAD_DIR, safe_filename)
-
-    counter = 1
-    filename, file_ext = os.path.splitext(safe_filename)
-    while os.path.exists(file_path):
-        safe_filename = f"{filename}_{counter}{file_ext}"
-        file_path = os.path.join(UPLOAD_DIR, safe_filename)
-        counter += 1
-
     # Save the file via storage service (R2 or local fallback)
     try:
         storage_path = upload_file(content_hash, file.filename, raw)
@@ -72,7 +61,7 @@ async def upload_file(
 
     # Persist metadata with status=pending
     file_record = UploadedFileModel(
-        filename=safe_filename,
+        filename=file.filename,
         original_filename=file.filename,
         file_path=str(storage_path),
         size_bytes=file_size,
@@ -91,10 +80,10 @@ async def upload_file(
     return {
         "message": "File uploaded successfully. Embedding in progress.",
         "file_id": file_record.id,
-        "filename": safe_filename,
+        "filename": file.filename,
         "original_filename": file.filename,
         "size_bytes": file_size,
-        "path": str(file_path),
+        "path": str(storage_path),
         "uploaded_by": current_user.email,
         "uploaded_at": file_record.uploaded_at.isoformat(),
         "embedding_status": "pending",
@@ -198,12 +187,27 @@ async def reembed_file(
 async def get_vector_store_info(
         current_user: UserModel = Depends(get_current_admin_user)
 ):
-    """Show vector store contents using raw SQL query."""
+    """Show vector store contents using raw SQL query.
+    Falls back gracefully when using SQLite (pre-migration)."""
     try:
         from sqlalchemy import text
-        from backend.db.engine import SessionLocal
+        from backend.db.engine import SessionLocal, DATABASE_URL
+
+        is_sqlite = DATABASE_URL.startswith("sqlite")
 
         with SessionLocal() as db:
+            if is_sqlite:
+                try:
+                    result = db.execute(
+                        text("SELECT COUNT(*) AS cnt FROM document_embeddings")
+                    )
+                    count = result.scalar()
+                    if count == 0:
+                        return {"total_chunks": 0, "sources": {}, "note": "Using SQLite — PGVector not available"}
+                    return {"total_chunks": count, "sources": {}, "note": "Using SQLite — limited info"}
+                except Exception:
+                    return {"total_chunks": 0, "sources": {}, "note": "PGVector table not available (SQLite mode)"}
+
             result = db.execute(
                 text("""
                     SELECT
@@ -233,10 +237,7 @@ async def get_vector_store_info(
             "sources": sources
         }
     except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to get vector store info: {str(e)}"
-        )
+        return {"total_chunks": 0, "sources": {}, "note": f"Could not read vector store: {str(e)}"}
 
 
 @router.post("/backfill-facts")

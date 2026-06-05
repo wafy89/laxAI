@@ -74,9 +74,9 @@ def create_app() -> FastAPI:
     if frontend_dist.exists():
         app.mount("/assets", StaticFiles(directory=str(frontend_dist / "assets")), name="assets")
 
-        @app.get("/{full_path:path}")
+        @app.get("/{full_path:path}", include_in_schema=False)
         async def serve_frontend(full_path: str):
-            if full_path.startswith("api/") or full_path.startswith("health/") or full_path.startswith("docs") or full_path.startswith("openapi"):
+            if full_path.startswith("api/") or full_path == "health" or full_path.startswith("health/") or full_path.startswith("docs") or full_path.startswith("openapi"):
                 from fastapi.responses import JSONResponse
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
             index_path = frontend_dist / "index.html"
