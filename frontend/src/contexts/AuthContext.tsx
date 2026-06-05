@@ -32,8 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem('lexai_user');
       }
     }).catch(() => {
-      setUser(null);
-      localStorage.removeItem('lexai_user');
+      // On network error, keep cached user data if available —
+      // the role may be stale but at least the user stays logged in.
+      // They can refresh or re-login to get fresh data.
     }).finally(() => setLoading(false));
   }, []);
 
