@@ -100,21 +100,29 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    @app.exception_handler(Exception)
-    async def db_error_handler(request: Request, exc: Exception):
-        from sqlalchemy.exc import OperationalError, InterfaceError
-        if isinstance(exc, (OperationalError, InterfaceError)):
-            return JSONResponse(
-                status_code=503,
-                content={"detail": "Database temporarily unavailable. Please try again in a moment."},
-            )
-        from backend.services.file_storage import StorageError
-        if isinstance(exc, StorageError):
-            return JSONResponse(
-                status_code=503,
-                content={"detail": str(exc)},
-            )
-        raise exc
+    from sqlalchemy.exc import OperationalError, InterfaceError
+    from backend.services.file_storage import StorageError
+
+    @app.exception_handler(OperationalError)
+    async def db_operational_error_handler(request: Request, exc: OperationalError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Database temporarily unavailable. Please try again in a moment."},
+        )
+
+    @app.exception_handler(InterfaceError)
+    async def db_interface_error_handler(request: Request, exc: InterfaceError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Database temporarily unavailable. Please try again in a moment."},
+        )
+
+    @app.exception_handler(StorageError)
+    async def storage_error_handler(request: Request, exc: StorageError):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": str(exc)},
+        )
 
     cors_origin = os.getenv("CORS_ORIGIN", "*")
     app.add_middleware(
