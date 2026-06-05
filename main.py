@@ -12,13 +12,13 @@ load_dotenv()
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel
 from ai_engine.services.session_service import clear_stale_private_sessions
 from backend.api.v1 import routes_chat, routes_admin, routes_files, health, routes_user, routes_facts
-from backend.db.engine import engine, Base
+from backend.db.engine import engine, Base, SessionLocal
 
 Base.metadata.create_all(bind=engine)
 
@@ -61,6 +61,22 @@ def create_app() -> FastAPI:
         description="AI-powered chat API with split backend/ai_engine architecture",
         lifespan=lifespan,
     )
+
+    @app.exception_handler(Exception)
+    async def db_error_handler(request: Request, exc: Exception):
+        from sqlalchemy.exc import OperationalError, InterfaceError
+        if isinstance(exc, (OperationalError, InterfaceError)):
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Database temporarily unavailable. Please try again in a moment."},
+            )
+        from backend.services.file_storage import StorageError
+        if isinstance(exc, StorageError):
+            return JSONResponse(
+                status_code=503,
+                content={"detail": str(exc)},
+            )
+        raise exc
 
     cors_origin = os.getenv("CORS_ORIGIN", "*")
     app.add_middleware(

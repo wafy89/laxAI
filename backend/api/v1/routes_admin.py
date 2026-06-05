@@ -10,7 +10,7 @@ from backend.core.auth import get_current_admin_user
 from backend.db.api.models import UserModel, UploadedFileModel
 from backend.db.engine import get_db
 from backend.services.embedding_service import existing_record_response, embed_in_background, delete_vector_embeddings
-from backend.services.file_storage import upload_file, delete_file as storage_delete_file, file_exists
+from backend.services.file_storage import upload_file, delete_file as storage_delete_file, file_exists, StorageError
 
 router = APIRouter(tags=["admin"])
 
@@ -134,8 +134,8 @@ async def delete_file(
     # Delete physical file
     try:
         storage_delete_file(record.file_path)
-    except Exception:
-        pass
+    except StorageError as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
 
     # Delete DB record
     db.delete(record)
@@ -159,8 +159,11 @@ async def reembed_file(
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
-    if not file_exists(record.file_path):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Physical file not found on disk")
+    try:
+        if not file_exists(record.file_path):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Physical file not found in storage")
+    except StorageError as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
 
     # Delete existing embeddings
     try:
