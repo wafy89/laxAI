@@ -273,19 +273,9 @@ async def get_cost_summary(
         current_user: UserModel = Depends(get_current_admin_user),
 ):
     """Get token cost summary. Optional year/month filter for monthly view."""
-    from ai_engine.services.cost_tracker import get_cost_summary, get_monthly_cost
+    from ai_engine.services.cost_tracker import get_cost_summary_full
 
-    now = datetime.utcnow()
-    y = year or now.year
-    m = month or now.month
-
-    monthly = get_monthly_cost(y, m)
-    summary = get_cost_summary()
-
-    return {
-        **summary,
-        "this_month": monthly,
-    }
+    return get_cost_summary_full(year, month)
 
 
 @router.get("/models")

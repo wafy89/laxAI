@@ -174,6 +174,68 @@ def get_cost_summary(start_date: datetime | None = None, end_date: datetime | No
         db.close()
 
 
+def get_cost_summary_full(year: int | None = None, month: int | None = None) -> dict:
+    """Combined cost summary + monthly cost in a single DB session."""
+    from ai_engine.db.models import TokenUsage
+
+    now = datetime.utcnow()
+    y = year or now.year
+    m = month or now.month
+
+    month_start = datetime(y, m, 1)
+    if m == 12:
+        month_end = datetime(y + 1, 1, 1)
+    else:
+        month_end = datetime(y, m + 1, 1)
+
+    db = SessionLocal()
+    try:
+        all_records = db.query(TokenUsage).all()
+
+        total_cost = sum(r.cost for r in all_records)
+        total_tokens = sum(r.total_tokens for r in all_records)
+        total_calls = len(all_records)
+
+        by_model: dict[str, dict] = {}
+        by_call_type: dict[str, dict] = {}
+        days: dict[str, dict] = {}
+
+        for r in all_records:
+            m_key = by_model.setdefault(r.model, {"cost": 0.0, "tokens": 0, "calls": 0})
+            m_key["cost"] += r.cost
+            m_key["tokens"] += r.total_tokens
+            m_key["calls"] += 1
+
+            ct = by_call_type.setdefault(r.call_type, {"cost": 0.0, "tokens": 0, "calls": 0})
+            ct["cost"] += r.cost
+            ct["tokens"] += r.total_tokens
+            ct["calls"] += 1
+
+            if month_start <= r.created_at < month_end:
+                day_key = r.created_at.strftime("%Y-%m-%d")
+                d = days.setdefault(day_key, {"cost": 0.0, "tokens": 0})
+                d["cost"] += r.cost
+                d["tokens"] += r.total_tokens
+
+        monthly_total_cost = sum(d["cost"] for d in days.values())
+        monthly_total_tokens = sum(d["tokens"] for d in days.values())
+
+        return {
+            "total_cost": round(total_cost, 6),
+            "total_tokens": total_tokens,
+            "total_calls": total_calls,
+            "by_model": [{"model": k, **v} for k, v in sorted(by_model.items(), key=lambda x: -x[1]["cost"])],
+            "by_call_type": [{"call_type": k, **v} for k, v in sorted(by_call_type.items(), key=lambda x: -x[1]["cost"])],
+            "this_month": {
+                "total_cost": round(monthly_total_cost, 6),
+                "total_tokens": monthly_total_tokens,
+                "days": [{"date": k, "cost": round(v["cost"], 6), "tokens": v["tokens"]} for k, v in sorted(days.items())],
+            },
+        }
+    finally:
+        db.close()
+
+
 def get_monthly_cost(year: int, month: int) -> dict:
     from ai_engine.db.models import TokenUsage
 

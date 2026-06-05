@@ -64,9 +64,23 @@ def reload_llm(role: str) -> None:
 
 
 def get_active_models() -> dict[str, str]:
+    from ai_engine.db.models import AppConfig
+    from backend.db.engine import SessionLocal
+
+    db = SessionLocal()
+    try:
+        rows = db.query(AppConfig).filter(
+            AppConfig.key.in_(["chat_model", "extractor_model"])
+        ).all()
+        config = {r.key: r.value for r in rows}
+    except Exception:
+        config = {}
+    finally:
+        db.close()
+
     return {
-        "chat_model": _get_model_for_role("chat"),
-        "extractor_model": _get_model_for_role("extractor"),
+        "chat_model": config.get("chat_model", _DEFAULT_MODELS["chat"]),
+        "extractor_model": config.get("extractor_model", _DEFAULT_MODELS["extractor"]),
     }
 
 
