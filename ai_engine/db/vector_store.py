@@ -4,14 +4,14 @@ Replaces the old FAISS implementation. Vectors persist automatically
 in PostgreSQL via the langchain-postgres PGVectorStore.
 When using SQLite (local dev fallback), all operations are no-ops.
 """
-import os
 from typing import Any
 
-from langchain_ollama import OllamaEmbeddings
+from langchain_community.embeddings import FastEmbedEmbeddings
 
 from backend.db.engine import engine, SessionLocal, DATABASE_URL
 
 DOCUMENTS_TABLE = "document_embeddings"
+EMBEDDING_DIM = 384
 
 _IS_SQLITE = str(engine.url).startswith("sqlite")
 
@@ -30,10 +30,9 @@ class _NoopVectorStore:
 
 
 def get_embeddings_model():
-    """Get Ollama embeddings model (local)."""
-    return OllamaEmbeddings(
-        model="bge-m3",
-        base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434"),
+    """Get FastEmbed embeddings model (lightweight, no torch, supports German)."""
+    return FastEmbedEmbeddings(
+        model_name="intfloat/multilingual-e5-small",
     )
 
 
@@ -84,6 +83,6 @@ def _get_pg_vector_store():
         embeddings=embeddings,
         table_name=DOCUMENTS_TABLE,
         engine=pg_engine,
-        vector_size=1024,
+        vector_size=EMBEDDING_DIM,
     )
     return vector_store

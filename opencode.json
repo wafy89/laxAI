@@ -1,0 +1,46 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode-go/glm-5.1",
+  "small_model": "opencode-go/mimo-v2.5",
+  "agent": {
+    "build": {
+      "model": "opencode-go/minimax-m2.7",
+      "description": "💻 Coding, implementing features, writing code"
+    },
+    "plan": {
+      "model": "opencode-go/glm-5.1",
+      "description": "🧠 Discussion, reasoning, architecture, planning"
+    },
+    "title": {
+      "model": "opencode-go/mimo-v2.5"
+    },
+    "summary": {
+      "model": "opencode-go/mimo-v2.5"
+    },
+    "compaction": {
+      "model": "opencode-go/mimo-v2.5"
+    }
+  },
+  "command": {
+    "aa_summary": {
+      "description": "⭐ Kimi K2.6 — read & summarize project, save to .opencode/summary.md",
+      "model": "opencode-go/kimi-k2.6",
+      "template": "Read and analyze: {{input}}. IMPORTANT: Skip these folders as they are not relevant: node_modules, .git, vendor, dist, build, __pycache__, .next, coverage, *.log, .cache. After your analysis, save the complete summary to .opencode/summary.md using the Write tool. Format it with clear sections: ## Overview, ## Key Files, ## Architecture, ## Dependencies"
+    },
+    "aa_debug": {
+      "description": "⭐ DeepSeek V4 Pro — debug errors, trace bugs, fix issues",
+      "model": "opencode-go/deepseek-v4-pro",
+      "template": "{{input}}"
+    },
+    "aa_git": {
+      "description": "⭐ MiMo V2.5 — smart commit: feat/fix/refactor/docs based on changes",
+      "model": "opencode-go/mimo-v2.5",
+      "template": "Analyze git diff and status. Create a conventional commit message. Choose prefix: feat=new feature, fix=bug fix, refactor=restructure, docs=documentation, style=formatting, test=tests, chore=maintenance. {{input}}"
+    },
+    "aa_general": {
+      "description": "⚡ Qwen3.7 Plus — quick tasks, research, grep, search",
+      "model": "opencode-go/qwen3.7-plus",
+      "template": "{{input}}"
+    }
+  }
+}

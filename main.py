@@ -2,12 +2,13 @@
 
 Uses split architecture: backend/ (API layer) + ai_engine/ (AI layer)
 """
-import os
 import asyncio
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from fastapi import FastAPI, Request
@@ -15,21 +16,37 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from ai_engine.db.models import ChatSessionModel, ConversationSummaryModel
 from ai_engine.services.session_service import clear_stale_private_sessions
 from backend.api.v1 import routes_chat, routes_admin, routes_files, health, routes_user, routes_facts
 from backend.db.engine import engine, Base, SessionLocal
 
 Base.metadata.create_all(bind=engine)
 
-# Migration: add chunks_count column if missing
-import sqlalchemy as sa
-try:
-    with engine.connect() as conn:
-        conn.execute(sa.text("ALTER TABLE uploaded_files ADD COLUMN chunks_count INTEGER"))
-        conn.commit()
-except Exception:
-    pass  # column already exists
+
+def _cleanup_stale_files():
+    """On startup, remove DB records + embeddings for files missing from disk."""
+    from backend.db.api.models import UploadedFileModel
+
+    db = SessionLocal()
+    try:
+        records = db.query(UploadedFileModel).all()
+        cleaned = 0
+        for rec in records:
+            file_path = rec.file_path
+            if not file_path or not os.path.exists(file_path):
+                try:
+                    from backend.services.embedding_service import delete_vector_embeddings
+                    delete_vector_embeddings(rec.id)
+                except Exception:
+                    pass
+                db.delete(rec)
+                cleaned += 1
+        if cleaned:
+            db.commit()
+            print(f"[STARTUP] Cleaned {cleaned} stale file record(s) with missing files")
+        return cleaned
+    finally:
+        db.close()
 
 
 async def _periodic_private_cleanup(interval: int = 300):
@@ -48,6 +65,7 @@ async def _periodic_private_cleanup(interval: int = 300):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _cleanup_stale_files()
     task = asyncio.create_task(_periodic_private_cleanup())
     yield
     task.cancel()
@@ -101,7 +119,8 @@ def create_app() -> FastAPI:
 
         @app.get("/{full_path:path}", include_in_schema=False)
         async def serve_frontend(full_path: str):
-            if full_path.startswith("api/") or full_path == "health" or full_path.startswith("health/") or full_path.startswith("docs") or full_path.startswith("openapi"):
+            if full_path.startswith("api/") or full_path == "health" or full_path.startswith(
+                    "health/") or full_path.startswith("docs") or full_path.startswith("openapi"):
                 from fastapi.responses import JSONResponse
                 return JSONResponse({"detail": "Not Found"}, status_code=404)
             index_path = frontend_dist / "index.html"
