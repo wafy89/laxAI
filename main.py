@@ -24,16 +24,34 @@ Base.metadata.create_all(bind=engine)
 
 
 def _cleanup_stale_files():
-    """On startup, remove DB records + embeddings for files missing from disk."""
+    """On startup, remove DB records + embeddings for files missing from storage.
+    Uses file_exists() which handles both R2 (S3 API) and local filesystem."""
     from backend.db.api.models import UploadedFileModel
+    from backend.services.file_storage import file_exists, StorageError
 
     db = SessionLocal()
     try:
         records = db.query(UploadedFileModel).all()
         cleaned = 0
+        skip_cleanup = False
         for rec in records:
             file_path = rec.file_path
-            if not file_path or not os.path.exists(file_path):
+            if not file_path:
+                try:
+                    from backend.services.embedding_service import delete_vector_embeddings
+                    delete_vector_embeddings(rec.id)
+                except Exception:
+                    pass
+                db.delete(rec)
+                cleaned += 1
+                continue
+            try:
+                exists = file_exists(file_path)
+            except StorageError:
+                skip_cleanup = True
+                print(f"[STARTUP] Skipped stale-file cleanup — storage unavailable for {file_path}")
+                continue
+            if not exists:
                 try:
                     from backend.services.embedding_service import delete_vector_embeddings
                     delete_vector_embeddings(rec.id)
@@ -44,6 +62,8 @@ def _cleanup_stale_files():
         if cleaned:
             db.commit()
             print(f"[STARTUP] Cleaned {cleaned} stale file record(s) with missing files")
+        elif skip_cleanup:
+            print("[STARTUP] Skipped some stale-file checks — storage was unavailable")
         return cleaned
     finally:
         db.close()
