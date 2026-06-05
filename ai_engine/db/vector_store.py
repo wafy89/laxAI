@@ -23,9 +23,7 @@ class _NoopVectorStore:
         return []
 
     def add_documents(self, documents: list[Any], **kwargs) -> list[str]:
-        for doc in documents:
-            pass
-        return []
+        return [f"noop-{i}" for i in range(len(documents))]
 
     async def aadd_documents(self, documents: list[Any], **kwargs) -> list[str]:
         return self.add_documents(documents, **kwargs)

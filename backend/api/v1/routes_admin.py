@@ -197,16 +197,23 @@ async def get_vector_store_info(
 
         with SessionLocal() as db:
             if is_sqlite:
-                try:
-                    result = db.execute(
-                        text("SELECT COUNT(*) AS cnt FROM document_embeddings")
-                    )
-                    count = result.scalar()
-                    if count == 0:
-                        return {"total_chunks": 0, "sources": {}, "note": "Using SQLite — PGVector not available"}
-                    return {"total_chunks": count, "sources": {}, "note": "Using SQLite — limited info"}
-                except Exception:
-                    return {"total_chunks": 0, "sources": {}, "note": "PGVector table not available (SQLite mode)"}
+                from backend.db.api.models import UploadedFileModel
+                done_files = db.query(UploadedFileModel).filter(
+                    UploadedFileModel.embedding_status == "done"
+                ).all()
+                sources = {}
+                total_chunks = 0
+                for f in done_files:
+                    sources[f.original_filename or f.filename] = {
+                        "chunks": 1,
+                        "total_chars": f.size_bytes or 0,
+                    }
+                    total_chunks += 1
+                return {
+                    "total_chunks": total_chunks,
+                    "sources": sources,
+                    "note": "SQLite mode — chunks estimated from file count (1 chunk per file). PGVector not available."
+                }
 
             result = db.execute(
                 text("""
