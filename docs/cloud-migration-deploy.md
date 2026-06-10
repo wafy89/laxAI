@@ -2,7 +2,10 @@
 
 ## What Changed
 
-The project moved from a local-development setup (SQLite + FAISS + filesystem uploads) to cloud-native services suitable for Oracle Cloud free-tier deployment.
+The project moved from a local-development setup (SQLite + FAISS + filesystem uploads) to cloud-native services deployed on **Render.com** via Docker.
+
+> **Note:** Oracle Cloud free-tier was the original plan, but the project now deploys on Render.
+> The embedding model switched from Ollama bge-m3 (requires external server) to **FastEmbed** (runs in-process, no separate service needed).
 
 | Before | After | Why |
 |--------|-------|-----|
@@ -34,28 +37,12 @@ bc6e66b  main — tighten CORS to CORS_ORIGIN env var, clean up imports
 
 ```mermaid
 flowchart TD
-    A[Provision Oracle Cloud VM] --> B[Install Docker + Python 3.12+]
-    B --> C[Clone repo on branch cloud-migration]
-    C --> D[Set up .env with cloud service credentials]
-
-    D --> E[Create Neon PostgreSQL DB]
-    D --> F[Create Cloudflare R2 bucket]
-    D --> G[Set GROQ_API_KEY]
-
-    E --> H[Run: pip install -r requirements.txt]
-    F --> H
-    G --> H
-
-    H --> I[uvicorn main:app --host 0.0.0.0 --port 8000]
-    I --> J[Health check: /health]
-    J --> K{Nginx/apache reverse proxy + SSL?}
-    K -->|Yes| L[Configure nginx with Let's Encrypt]
-    K -->|No| M[Direct HTTP — OK for internal/ test]
-
-    L --> N[Frontend serves from FastAPI / → dist/]
-    M --> N
-
-    N --> O[Done]
+    A[Push to GitHub main branch] --> B[Render auto-detects render.yaml]
+    B --> C[Render builds Docker image]
+    C --> D[Set env vars in Render dashboard]
+    D --> E[Render starts container]
+    E --> F[Health check: /health]
+    F --> G[Done - https://lexai.onrender.com]
 ```
 
 ## Required Environment Variables
@@ -74,22 +61,18 @@ flowchart TD
 
 >`CORS_ORIGIN` defaults to `*` when unset — change to your domain in production.
 
-## First-Run Steps on VM
+## First-Run Steps on Render
 
-```bash
-# 1. Create venv + install deps
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# 2. Start Ollama (bge-m3 for embeddings)
-ollama pull bge-m3
-ollama serve &
-sleep 3
-
-# 3. Run the app — tables auto-create on first import
-uvicorn main:app --host 0.0.0.0 --port 8000 --workers 2
-```
+1. Push `main` to GitHub
+2. In Render dashboard → New Web Service → connect your GitHub repo
+3. Render auto-detects `render.yaml` — select it
+4. Set the following **Environment Variables** (secret, not in repo):
+   - `GROQ_API_KEY`
+   - `SECRET_KEY`
+   - `NEON_DATABASE_URL`
+   - `CORS_ORIGIN` → `https://lexai.onrender.com`
+5. Deploy — Render builds the Docker image and starts the service
+6. Visit `https://lexai.onrender.com`
 
 ## Key Files to Verify
 
