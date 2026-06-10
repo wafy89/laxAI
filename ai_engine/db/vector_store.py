@@ -33,7 +33,7 @@ class _NoopVectorStore:
 def get_embeddings_model():
     """Get FastEmbed embeddings model (lightweight, no torch, supports German)."""
     return FastEmbedEmbeddings(
-        model_name="intfloat/multilingual-e5-small",
+        model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
     )
 
 
