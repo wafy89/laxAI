@@ -16,21 +16,6 @@ export async function sendChatMessage(prompt: string, file?: File, sessionId?: s
   return response.data;
 }
 
-export async function sendAgenticChatMessage(prompt: string, file?: File, sessionId?: string): Promise<ChatResponse> {
-  const formData = new FormData();
-  formData.append('prompt', prompt);
-  if (file) {
-    formData.append('file', file);
-  }
-  if (sessionId) {
-    formData.append('session_id', sessionId);
-  }
-  const response = await api.post<ChatResponse>('/chat/agentic', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data;
-}
-
 export async function getChatHistory(sessionId: string): Promise<ChatHistory> {
   const response = await api.get<ChatHistory>('/chat/history', {
     params: { session_id: sessionId },

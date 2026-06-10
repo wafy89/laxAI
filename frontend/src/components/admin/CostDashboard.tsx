@@ -19,7 +19,6 @@ function formatTokens(tokens: number): string {
 
 const OPERATION_LABELS: Record<string, string> = {
   chat_main: 'Chat Answers',
-  chat_agentic: 'Chat Answers',
   summary_extract: 'Knowledge Building',
   fact_extract: 'Knowledge Building',
   fact_summary: 'Knowledge Building',

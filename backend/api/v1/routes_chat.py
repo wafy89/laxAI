@@ -6,7 +6,6 @@ from groq import (
     AuthenticationError,
 )
 
-from ai_engine.services.agentic_ai_service import process_chat_agentic
 from ai_engine.services.ai_service import process_chat, is_ai_configured
 from ai_engine.services.chat_history_service import get_user_chat_history
 from ai_engine.services.file_context_service import extract_and_validate_chat_file
@@ -171,9 +170,8 @@ async def _handle_chat_request(
     file: UploadFile | None,
     session_id: str | None,
     current_user: UserModel,
-    chat_mode: str,
 ) -> AIResponse:
-    """Common chat handler for both legacy and agentic modes."""
+    """Handle a legacy chat request."""
     if not is_ai_configured():
         raise HTTPException(status_code=500, detail="AI service API key not configured. Set GROQ_API_KEY in .env.")
 
@@ -189,8 +187,7 @@ async def _handle_chat_request(
         session = get_session(resolved_session_id)
         is_private = session.is_private if session else False
 
-        process_fn = process_chat_agentic if chat_mode == "agentic" else process_chat
-        response_payload = await process_fn(
+        response_payload = await process_chat(
             user_id=user_id,
             session_id=resolved_session_id,
             prompt=prompt_text,
@@ -240,22 +237,8 @@ async def chat_with_ai(
         current_user: UserModel = Depends(get_current_active_user),
         _=Depends(rate_limit),
 ):
-    """Legacy chat endpoint with per-session message history (JWT protected)."""
-    return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "legacy")
-
-
-# @router.post("/agentic", response_model=AIResponse)
-# async def chat_with_ai_agentic(
-#         request: Request,
-#         background_tasks: BackgroundTasks,
-#         prompt: str | None = Form(default=None),
-#         file: UploadFile | None = File(default=None),
-#         session_id: str | None = Form(default=None),
-#         current_user: UserModel = Depends(get_current_active_user),
-#         _=Depends(rate_limit),
-# ):
-#     """Agentic chat endpoint with per-session persistence (JWT protected)."""
-#     return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "agentic")
+    """Chat endpoint with per-session message history (JWT protected)."""
+    return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user)
 
 
 @router.get("/history", response_model=ChatHistory)

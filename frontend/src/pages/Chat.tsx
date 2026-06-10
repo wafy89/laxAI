@@ -32,7 +32,6 @@ export function Chat() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<'legacy' | 'agentic'>('legacy');
   const [needsInfo, setNeedsInfo] = useState<string[] | null>(null);
   const [needsDialogOpen, setNeedsDialogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -210,12 +209,7 @@ export function Chat() {
     setLoading(true);
 
     try {
-      let result: ChatResponse;
-      if (mode === 'agentic') {
-        result = await chatApi.sendAgenticChatMessage(prompt, file, sessionId);
-      } else {
-        result = await chatApi.sendChatMessage(prompt, file, sessionId);
-      }
+      const result = await chatApi.sendChatMessage(prompt, file, sessionId);
 
       setMessages((prev) => {
         const updated = [...prev];
@@ -249,7 +243,7 @@ export function Chat() {
     } finally {
       setLoading(false);
     }
-  }, [mode, sessionId]);
+  }, [sessionId]);
 
   const handleFillNeededInfo = useCallback((info: string) => {
     handleSend(info);
@@ -533,8 +527,6 @@ export function Chat() {
       <ChatInput
         onSend={handleSend}
         loading={loading}
-        mode={mode}
-        onModeChange={setMode}
         needsInfo={needsInfo}
         onOpenNeedsDialog={() => setNeedsDialogOpen(true)}
         onViewFile={setPreviewFile}

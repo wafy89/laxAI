@@ -1,20 +1,17 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react';
-// import { clsx } from 'clsx'; — clsx unused while agentic mode is disabled
 import { Button } from '../ui/Button';
 import { FileUpload } from './FileUpload';
 
 interface ChatInputProps {
   onSend: (prompt: string, file?: File) => void;
   loading: boolean;
-  mode: 'legacy' | 'agentic';
-  onModeChange: (mode: 'legacy' | 'agentic') => void;
   needsInfo: string[] | null;
   onOpenNeedsDialog?: () => void;
   onViewFile?: (file: File) => void;
   children?: ReactNode;
 }
 
-export function ChatInput({ onSend, loading, mode: _mode, onModeChange: _onModeChange, needsInfo, onOpenNeedsDialog, onViewFile, children }: ChatInputProps) {
+export function ChatInput({ onSend, loading, needsInfo, onOpenNeedsDialog, onViewFile, children }: ChatInputProps) {
   const [prompt, setPrompt] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -84,21 +81,6 @@ export function ChatInput({ onSend, loading, mode: _mode, onModeChange: _onModeC
         <div className="flex items-center gap-2 rounded-xl border border-[#e8e6e1] bg-white p-2 focus-within:border-accent-500/50 focus-within:ring-1 focus-within:ring-accent-500/20 transition-all dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex shrink-0 items-center gap-1.5 pl-1">
             <FileUpload onFileSelect={setFile} selectedFile={file} />
-            {/* Agentic mode disabled — see PERFORMANCE-REFACTOR.md
-            <div className="h-6 w-px bg-[#e0ddd6] dark:bg-neutral-800" />
-            <button
-              onClick={() => onModeChange(mode === 'legacy' ? 'agentic' : 'legacy')}
-              className={clsx(
-                'rounded-lg px-2 py-1 text-xs font-medium transition-colors',
-                mode === 'agentic'
-                  ? 'bg-accent-800 text-white border border-accent-700'
-                  : 'bg-[#e8e6e1] text-[#6b6b6b] border border-[#ddd9d2] hover:text-[#3a3a3a] dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700 dark:hover:text-neutral-300',
-              )}
-              title="Toggle chat mode"
-            >
-              {mode === 'agentic' ? 'Agent' : 'Basic'}
-            </button>
-            */}
           </div>
 
           <textarea

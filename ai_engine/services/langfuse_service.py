@@ -1,4 +1,4 @@
-"""Shared Langfuse tracing helpers for legacy and agentic chat flows."""
+"""Shared Langfuse tracing helpers for chat flows."""
 import os
 from typing import Any
 
