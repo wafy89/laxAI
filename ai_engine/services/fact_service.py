@@ -10,6 +10,19 @@ from ai_engine.services.summarization_service import update_summary
 from ai_engine.services.llm_factory import get_extractor_llm
 from ai_engine.services.cost_tracker import record_usage
 
+_summary_cache: dict[tuple[str, str], str] = {}
+_SENTINEL = object()
+
+
+def _invalidate_fact_summary(user_id: str) -> None:
+    _summary_cache.clear()
+
+
+def _invalidate_session_summary(session_id: str) -> None:
+    keys = [k for k in _summary_cache if k[1] == session_id]
+    for k in keys:
+        del _summary_cache[k]
+
 _FACT_EXTRACTION_PROMPT = """You are a fact extractor. Given the existing user facts and a new conversation exchange, produce an updated JSON array of facts.
 
 Each fact has: {{"category": "<profile|language|exchange>", "label": "<short key>", "content": "<value>"}}
@@ -78,6 +91,7 @@ def upsert_fact(user_id: str, category: str, label: str, content: str) -> dict[s
             db.add(fact)
         db.commit()
         db.refresh(fact)
+        _invalidate_fact_summary(user_id)
         return {"id": fact.id, "category": fact.category, "label": fact.label, "content": fact.content}
     finally:
         db.close()
@@ -93,6 +107,7 @@ def delete_fact(fact_id: str, user_id: str) -> bool:
         db.query(SessionFactExclusion).filter(SessionFactExclusion.fact_id == fact_id).delete()
         db.delete(fact)
         db.commit()
+        _invalidate_fact_summary(user_id)
         return True
     finally:
         db.close()
@@ -111,6 +126,7 @@ def update_fact(fact_id: str, user_id: str, category: str | None = None, content
             fact.content = content
         db.commit()
         db.refresh(fact)
+        _invalidate_fact_summary(user_id)
         return {"id": fact.id, "category": fact.category, "label": fact.label, "content": fact.content}
     finally:
         db.close()
@@ -142,6 +158,7 @@ def add_session_exclusion(session_id: str, user_id: str, fact_id: str) -> bool:
         exclusion = SessionFactExclusion(session_id=session_id, user_id=user_id, fact_id=fact_id)
         db.add(exclusion)
         db.commit()
+        _invalidate_session_summary(session_id)
         return True
     finally:
         db.close()
@@ -156,6 +173,7 @@ def remove_session_exclusion(session_id: str, fact_id: str) -> bool:
             SessionFactExclusion.fact_id == fact_id,
         ).delete()
         db.commit()
+        _invalidate_session_summary(session_id)
         return count > 0
     finally:
         db.close()
@@ -173,6 +191,7 @@ def set_session_exclusions(session_id: str, user_id: str, fact_ids: list[str]) -
             exclusion = SessionFactExclusion(session_id=session_id, user_id=user_id, fact_id=fid)
             db.add(exclusion)
         db.commit()
+        _invalidate_session_summary(session_id)
         return fact_ids
     finally:
         db.close()
@@ -232,6 +251,7 @@ def extract_facts_from_exchange(
                 else:
                     db.add(UserFact(user_id=user_id, session_id=session_id, category=category, label=label, content=content))
         db.commit()
+        _invalidate_fact_summary(user_id)
     except Exception:
         db.rollback()
     finally:
@@ -263,6 +283,7 @@ def delete_session_facts(session_id: str, user_id: str) -> int:
             UserFact.user_id == user_id,
         ).delete(synchronize_session=False)
         db.commit()
+        _invalidate_fact_summary(user_id)
         return count
     except Exception:
         db.rollback()
@@ -305,15 +326,23 @@ def build_summary_from_facts(facts: list[dict[str, str]], user_id: str = "") -> 
 
 def resolve_session_summary(user_id: str, session_id: str) -> str:
     """Build the effective summary for a session, respecting fact exclusions.
-    Returns the summary text (may be empty)."""
+    Returns the summary text (may be empty). Results are cached until facts or exclusions change."""
+    cache_key = (user_id, session_id)
+    cached = _summary_cache.get(cache_key, _SENTINEL)
+    if cached is not _SENTINEL:
+        return cached
+
     facts = _load_facts(user_id)
     if not facts:
+        _summary_cache[cache_key] = ""
         return ""
 
     excluded_ids = set(get_session_exclusions(session_id, user_id))
     filtered = [f for f in facts if f["id"] not in excluded_ids]
 
-    return build_summary_from_facts(filtered, user_id=user_id)
+    summary = build_summary_from_facts(filtered, user_id=user_id)
+    _summary_cache[cache_key] = summary
+    return summary
 
 
 def backfill_facts_from_text_summary(summary_text: str, user_id: str) -> int:
