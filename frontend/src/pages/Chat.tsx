@@ -292,6 +292,16 @@ export function Chat() {
   };
 
   const handleNewSession = async () => {
+    if (messages.length === 0) {
+      setDropdownOpen(false);
+      return;
+    }
+    const existing = sessions.find((s) => s.title === 'New Chat' && s.id !== sessionId);
+    if (existing) {
+      setDropdownOpen(false);
+      setSearchParams({ session_id: existing.id }, { replace: true });
+      return;
+    }
     try {
       const session = await chatApi.createSession();
       setSessions((prev) => [session, ...prev]);
@@ -473,9 +483,6 @@ export function Chat() {
             )}
           </div>
 
-          <Badge variant={mode === 'agentic' ? 'success' : 'default'}>
-            {mode === 'agentic' ? 'Agentic' : 'Legacy'}
-          </Badge>
           {aiHealthy === false && (
             <Badge variant="danger">Offline</Badge>
           )}

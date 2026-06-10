@@ -81,7 +81,7 @@ export function ChatInput({ onSend, loading, mode: _mode, onModeChange: _onModeC
           </div>
         )}
 
-        <div className="flex items-end gap-2 rounded-xl border border-[#e8e6e1] bg-white p-2 focus-within:border-accent-500/50 focus-within:ring-1 focus-within:ring-accent-500/20 transition-all dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex items-center gap-2 rounded-xl border border-[#e8e6e1] bg-white p-2 focus-within:border-accent-500/50 focus-within:ring-1 focus-within:ring-accent-500/20 transition-all dark:border-neutral-800 dark:bg-neutral-900">
           <div className="flex shrink-0 items-center gap-1.5 pl-1">
             <FileUpload onFileSelect={setFile} selectedFile={file} />
             {/* Agentic mode disabled — see PERFORMANCE-REFACTOR.md
