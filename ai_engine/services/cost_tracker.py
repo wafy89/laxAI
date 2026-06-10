@@ -198,7 +198,15 @@ def get_cost_summary_full(year: int | None = None, month: int | None = None) -> 
 
         by_model: dict[str, dict] = {}
         by_call_type: dict[str, dict] = {}
+        by_user: dict[str, dict] = {}
         days: dict[str, dict] = {}
+
+        user_ids = {r.user_id for r in all_records}
+        user_emails: dict[str, str] = {}
+        if user_ids:
+            from backend.db.api.models import UserModel
+            users = db.query(UserModel).filter(UserModel.id.in_(user_ids)).all()
+            user_emails = {u.id: u.email for u in users}
 
         for r in all_records:
             m_key = by_model.setdefault(r.model, {"cost": 0.0, "tokens": 0, "calls": 0})
@@ -210,6 +218,11 @@ def get_cost_summary_full(year: int | None = None, month: int | None = None) -> 
             ct["cost"] += r.cost
             ct["tokens"] += r.total_tokens
             ct["calls"] += 1
+
+            u = by_user.setdefault(r.user_id, {"email": user_emails.get(r.user_id, "unknown"), "cost": 0.0, "tokens": 0, "calls": 0})
+            u["cost"] += r.cost
+            u["tokens"] += r.total_tokens
+            u["calls"] += 1
 
             if month_start <= r.created_at < month_end:
                 day_key = r.created_at.strftime("%Y-%m-%d")
@@ -226,6 +239,7 @@ def get_cost_summary_full(year: int | None = None, month: int | None = None) -> 
             "total_calls": total_calls,
             "by_model": [{"model": k, **v} for k, v in sorted(by_model.items(), key=lambda x: -x[1]["cost"])],
             "by_call_type": [{"call_type": k, **v} for k, v in sorted(by_call_type.items(), key=lambda x: -x[1]["cost"])],
+            "by_user": [{"user_id": k, **v} for k, v in sorted(by_user.items(), key=lambda x: -x[1]["cost"])],
             "this_month": {
                 "total_cost": round(monthly_total_cost, 6),
                 "total_tokens": monthly_total_tokens,

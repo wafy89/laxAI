@@ -117,6 +117,14 @@ export interface CostCallTypeBreakdown {
   calls: number;
 }
 
+export interface CostUserBreakdown {
+  user_id: string;
+  email: string;
+  cost: number;
+  tokens: number;
+  calls: number;
+}
+
 export interface MonthlyCostDay {
   date: string;
   cost: number;
@@ -135,6 +143,7 @@ export interface CostSummary {
   total_calls: number;
   by_model: CostModelBreakdown[];
   by_call_type: CostCallTypeBreakdown[];
+  by_user: CostUserBreakdown[];
   this_month: MonthlyCost;
 }
 

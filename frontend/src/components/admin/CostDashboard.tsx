@@ -17,6 +17,32 @@ function formatTokens(tokens: number): string {
   return tokens.toLocaleString();
 }
 
+const OPERATION_LABELS: Record<string, string> = {
+  chat_main: 'Chat Answers',
+  chat_agentic: 'Chat Answers',
+  summary_extract: 'Knowledge Building',
+  fact_extract: 'Knowledge Building',
+  fact_summary: 'Knowledge Building',
+  fact_backfill: 'Knowledge Building',
+  intake_gate: 'Input Validation',
+  refine: 'Input Validation',
+  normalize: 'Input Validation',
+};
+
+function mergeCallTypes(breakdowns: { call_type: string; cost: number; tokens: number; calls: number }[]) {
+  const merged: Record<string, { call_type: string; cost: number; tokens: number; calls: number }> = {};
+  for (const b of breakdowns) {
+    const label = OPERATION_LABELS[b.call_type] || b.call_type;
+    if (!merged[label]) {
+      merged[label] = { call_type: label, cost: 0, tokens: 0, calls: 0 };
+    }
+    merged[label].cost += b.cost;
+    merged[label].tokens += b.tokens;
+    merged[label].calls += b.calls;
+  }
+  return Object.values(merged).sort((a, b) => b.cost - a.cost);
+}
+
 export function CostDashboard() {
   const [costData, setCostData] = useState<CostSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -179,25 +205,55 @@ export function CostDashboard() {
       {costData && costData.by_call_type.length > 0 && (
         <Card>
           <CardHeader>
-            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">By Call Type</h2>
+            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">By Operation</h2>
           </CardHeader>
           <CardContent>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
-                  <th className="pb-2 font-medium">Call Type</th>
+                  <th className="pb-2 font-medium">Operation</th>
                   <th className="pb-2 font-medium text-right">Cost</th>
                   <th className="pb-2 font-medium text-right">Tokens</th>
                   <th className="pb-2 font-medium text-right">Calls</th>
                 </tr>
               </thead>
               <tbody>
-                {costData.by_call_type.map((ct) => (
+                {mergeCallTypes(costData.by_call_type).map((ct) => (
                   <tr key={ct.call_type} className="border-b border-neutral-200/50 dark:border-neutral-800/50">
-                    <td className="py-2 text-neutral-800 font-mono text-xs dark:text-neutral-200">{ct.call_type}</td>
+                    <td className="py-2 text-neutral-800 text-xs dark:text-neutral-200">{ct.call_type}</td>
                     <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatCost(ct.cost)}</td>
                     <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatTokens(ct.tokens)}</td>
                     <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{ct.calls.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+
+      {costData && costData.by_user && costData.by_user.length > 0 && (
+        <Card>
+          <CardHeader>
+            <h2 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">By User</h2>
+          </CardHeader>
+          <CardContent>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
+                  <th className="pb-2 font-medium">User</th>
+                  <th className="pb-2 font-medium text-right">Cost</th>
+                  <th className="pb-2 font-medium text-right">Tokens</th>
+                  <th className="pb-2 font-medium text-right">Calls</th>
+                </tr>
+              </thead>
+              <tbody>
+                {costData.by_user.map((u) => (
+                  <tr key={u.user_id} className="border-b border-neutral-200/50 dark:border-neutral-800/50">
+                    <td className="py-2 text-neutral-800 text-xs dark:text-neutral-200">{u.email}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatCost(u.cost)}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{formatTokens(u.tokens)}</td>
+                    <td className="py-2 text-right text-neutral-600 dark:text-neutral-300">{u.calls.toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
