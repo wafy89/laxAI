@@ -27,7 +27,8 @@ Built through iterative AI-assisted development (vibe coding). The system archit
 - **File Upload & Embedding** — Upload PDFs and text files; chunked and embedded into vector store
 - **User Fact Memory** — Extracts and remembers facts across sessions (language, profile, topics)
 - **Session Management** — Multiple chat sessions, renamable, with private mode (auto-clears after 1h)
-- **Admin Dashboard** — Upload/manage documents, view token costs by model/user/operation, configure AI models
+- **Admin Dashboard** — Upload/manage documents, view token costs by model/user/operation, configure AI models and all system prompts
+- **Adjustable Prompts** — All system prompts configurable via Admin UI with version history; restore previous versions anytime
 - **Cost Tracking** — Per-call token usage and cost logged to database
 - **Rate Limiting** — 20 requests/hr per user, 50 requests/5 min global (in-memory)
 
@@ -118,12 +119,9 @@ project/
 │       ├── file_storage.py          # R2 + local filesystem fallback
 │       └── rate_limiter.py          # In-memory sliding window
 ├── ai_engine/                       # AI logic layer
-│   ├── agent/                       # LangChain agent (disabled)
-│   │   ├── core/main_agent.py
-│   │   └── tools/                   # RAG, clarification, file tools
 │   ├── services/
-│   │   ├── ai_service.py            # Legacy chat orchestration
-│   │   ├── agentic_ai_service.py    # Agentic chat (disabled)
+│   │   ├── ai_service.py            # Chat orchestration
+│   │   ├── prompt_service.py        # Configurable prompts with version history
 │   │   ├── llm_factory.py           # LLM factory, runtime model switching
 │   │   ├── cost_tracker.py          # Token usage + cost tracking
 │   │   ├── fact_service.py          # User fact CRUD + session resolution
@@ -132,7 +130,8 @@ project/
 │   │   ├── summarization_service.py # Conversation summary CRUD
 │   │   ├── legal_info_extractor.py  # Background fact extraction
 │   │   └── langfuse_service.py      # Optional tracing
-│   ├── prompts/                     # LLM prompt templates
+│   ├── prompts/
+│   │   └── prompt_builder.py        # Assembles system messages from configurable sections
 │   └── db/
 │       ├── models.py                # Chat, facts, token usage models
 │       └── vector_store.py          # PGVector store (FastEmbed)
@@ -165,6 +164,11 @@ project/
 | POST | `/api/v1/admin/upload` | Admin | Upload + embed document |
 | GET | `/api/v1/admin/files` | Admin | List uploaded files |
 | GET | `/api/v1/admin/cost-summary` | Admin | Token usage + cost breakdown |
+| GET | `/api/v1/admin/prompts` | Admin | List all configurable prompts |
+| PUT | `/api/v1/admin/prompts` | Admin | Update a prompt (saves old version) |
+| GET | `/api/v1/admin/prompts/{key}/versions` | Admin | Version history for a prompt |
+| POST | `/api/v1/admin/prompts/{key}/restore/{id}` | Admin | Restore a previous version |
+| DELETE | `/api/v1/admin/prompts/{key}` | Admin | Reset prompt to default |
 | GET | `/docs` | — | Swagger API docs |
 
 Full API reference available at `/docs` when the server is running.
@@ -178,12 +182,17 @@ Each message triggers two processes:
 ### Request Path (synchronous to user)
 1. Load user facts and session context (cached per session)
 2. Retrieve relevant legal documents from vector store (PGVector + FastEmbed)
-3. Send context (system prompt + summary + documents + history) to Groq LLM
-4. Return answer with citations OR indicate more info needed (`[NEEDS_INFO]`)
+3. Compose system prompt from 7 configurable sections (role, objective, priority, rules, mode, tone, language)
+4. Send context (system prompt + summary + documents + history) to Groq LLM
+5. Return answer with citations OR indicate more info needed (`[NEEDS_INFO]`)
 
 ### Background Tasks (post-response)
 1. Update the conversation summary with new facts
 2. Extract structured user facts (language, profile, topics) for future context
+
+### Prompt Configuration
+All system prompts are configurable at runtime via the Admin Dashboard → Prompts tab.
+Each update saves the old value as a version; previous versions can be restored at any time.
 
 ---
 
@@ -201,7 +210,8 @@ Uses a **single Neon PostgreSQL** database shared between the API layer and AI l
 | `session_fact_exclusions` | Facts excluded from a specific session |
 | `conversation_summaries` | Text summaries of user conversations |
 | `token_usage` | Per-call LLM token usage + cost tracking |
-| `app_config` | Runtime configuration (active model names) |
+| `app_config` | Runtime configuration (active model names, custom prompts) |
+| `prompt_versions` | Version history for configurable prompts |
 | `langchain_pg_embedding` | PGVector document embeddings |
 | `langchain_pg_collection` | PGVector collection metadata |
 
@@ -209,12 +219,11 @@ Uses a **single Neon PostgreSQL** database shared between the API layer and AI l
 
 ## Known Limitations
 
-- **Agentic chat mode is disabled** — The LangChain agent flow had function-calling errors with the current LLM. The legacy chat flow is stable and performs well.
 - **In-memory rate limiter** — Resets on server restart. Consider Redis for production at scale.
-- **In-memory session file state** — Agent file context is lost on server restart (unused while agentic mode is disabled).
 - **No proper database migrations** — Schema changes run at import time via `ALTER TABLE`. Use Alembic for production-grade migrations.
 - **SQLite dev mode is limited** — Vector embeddings and search are no-ops without a PostgreSQL database with the `pgvector` extension.
 - **Sync database driver** — Uses `psycopg2` (sync). Async driver (`asyncpg`) is available but not yet integrated for the main engine.
+- **Model-specific prompt tuning** — Prompt adjustments made via Admin UI may need different tuning per LLM model.
 
 ---
 

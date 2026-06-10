@@ -9,6 +9,7 @@ from backend.db.engine import SessionLocal
 from ai_engine.services.summarization_service import update_summary
 from ai_engine.services.llm_factory import get_extractor_llm
 from ai_engine.services.cost_tracker import record_usage
+from ai_engine.services.prompt_service import get_prompt
 
 _summary_cache: dict[tuple[str, str], str] = {}
 _SENTINEL = object()
@@ -22,38 +23,6 @@ def _invalidate_session_summary(session_id: str) -> None:
     keys = [k for k in _summary_cache if k[1] == session_id]
     for k in keys:
         del _summary_cache[k]
-
-_FACT_EXTRACTION_PROMPT = """You are a fact extractor. Given the existing user facts and a new conversation exchange, produce an updated JSON array of facts.
-
-Each fact has: {{"category": "<profile|language|exchange>", "label": "<short key>", "content": "<value>"}}
-
-Rules:
-- Only extract explicitly stated facts — no inference or speculation.
-- Labels should be short snake_case keys: "nationality", "residence_city", "residence_years", "residence_permit", "language_level", "marital_status", "children", "employment_status", etc.
-- If a new value contradicts an existing fact, REPLACE it with the new value.
-- If the user explicitly retracts a fact, set content to "".
-- Keep all facts that are unchanged.
-- Do NOT add facts from earlier exchanges if they are not mentioned or implied in this one.
-- The "language" category should record the user's conversation language (e.g. "English", "Arabic", "Turkish").
-- The "exchange" category can record topics discussed (label like "topic_2026-06-02", content short description).
-
-Existing facts (JSON array):
-{existing_facts_json}
-
-Conversation:
-User: {user_prompt}
-Assistant: {ai_response}
-
-Output ONLY the updated JSON array — no labels, no wrappers, no markdown:"""
-
-_SUMMARY_BUILDER_PROMPT = """You are a summary builder. Given a list of facts about a user, produce a concise three-section summary text.
-
-Sections:
-1) Language: the user's conversation language(s)
-2) User Profile: all known personal facts
-3) Exchange Log: brief history of topics discussed
-
-Output ONLY the summary text — no labels, no introductions, no JSON:"""
 
 
 def _load_facts(user_id: str) -> list[dict[str, str]]:
@@ -211,12 +180,13 @@ def extract_facts_from_exchange(
         existing_json = json.dumps(existing, ensure_ascii=False) if existing else "[]"
 
         extractor_llm = get_extractor_llm()
+        prompt_text = get_prompt("fact_extraction").format(
+            existing_facts_json=existing_json,
+            user_prompt=user_prompt,
+            ai_response=ai_response,
+        )
         result = extractor_llm.invoke([
-            HumanMessage(content=_FACT_EXTRACTION_PROMPT.format(
-                existing_facts_json=existing_json,
-                user_prompt=user_prompt,
-                ai_response=ai_response,
-            ))
+            HumanMessage(content=prompt_text)
         ])
         record_usage(user_id, session_id or "", extractor_llm.model_name, result, "fact_extract")
         updated_facts = json.loads(result.content.strip())
@@ -304,8 +274,9 @@ def build_summary_from_facts(facts: list[dict[str, str]], user_id: str = "") -> 
         ], ensure_ascii=False)
 
         extractor_llm = get_extractor_llm()
+        summary_prompt = get_prompt("summary_builder")
         result = extractor_llm.invoke([
-            SystemMessage(content=_SUMMARY_BUILDER_PROMPT),
+            SystemMessage(content=summary_prompt),
             HumanMessage(content=f"Facts:\n{facts_json}"),
         ])
         record_usage(user_id, "", extractor_llm.model_name, result, "fact_summary")
@@ -350,12 +321,13 @@ def backfill_facts_from_text_summary(summary_text: str, user_id: str) -> int:
     Returns the number of facts extracted."""
     try:
         extractor_llm = get_extractor_llm()
+        prompt_text = get_prompt("fact_extraction").format(
+            existing_facts_json="[]",
+            user_prompt=f"Extract facts from this existing summary:\n{summary_text}",
+            ai_response="",
+        )
         result = extractor_llm.invoke([
-            HumanMessage(content=_FACT_EXTRACTION_PROMPT.format(
-                existing_facts_json="[]",
-                user_prompt=f"Extract facts from this existing summary:\n{summary_text}",
-                ai_response="",
-            ))
+            HumanMessage(content=prompt_text)
         ])
         record_usage(user_id, "", extractor_llm.model_name, result, "fact_backfill")
         facts = json.loads(result.content.strip())

@@ -1,4 +1,4 @@
-"""AI database models (chat sessions, conversation summaries, user facts, token usage, app config)."""
+"""AI database models (chat sessions, conversation summaries, user facts, token usage, app config, prompt versions)."""
 from sqlalchemy import Column, String, DateTime, Text, Boolean, Integer, Float, UniqueConstraint
 from datetime import datetime
 import uuid
@@ -85,3 +85,14 @@ class AppConfig(Base):
     key = Column(String, primary_key=True)
     value = Column(String, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PromptVersion(Base):
+    """Version history for configurable prompts."""
+    __tablename__ = "prompt_versions"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()), index=True)
+    prompt_key = Column(String, nullable=False, index=True)
+    value = Column(Text, nullable=False)
+    version = Column(Integer, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)

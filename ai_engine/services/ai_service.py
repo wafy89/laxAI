@@ -15,9 +15,6 @@ from ai_engine.prompts.prompt_builder import (
     build_rag_message,
     build_history_messages,
     build_user_message,
-    build_intake_gate_context,
-    build_normalize_context,
-    build_refine_context,
 )
 from ai_engine.services.chat_history_service import (
     get_message_history,
@@ -143,71 +140,6 @@ def last_ai_requested_needed_info(messages: list[Any]) -> bool:
             content = message.content if isinstance(message.content, str) else str(message.content)
             return content.strip().startswith("[NEEDS_INFO]")
     return False
-
-
-def normalize_response_contract(user_prompt: str, assistant_response: str, user_id: str | None = None, session_id: str | None = None) -> NeedsInfoNormalization:
-    """
-    Normalize assistant response into the API contract:
-    - Detect if response is asking for more user info before final answer.
-    - Extract only the list of needed questions.
-    """
-    result = _invoke_parse_json(
-        build_normalize_context(user_prompt, assistant_response),
-        NeedsInfoNormalization,
-        user_id=user_id, session_id=session_id, call_type="normalize",
-    )
-    normalized_questions = _dedupe_items([
-        q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
-    ])
-    if result.needs_more_info and normalized_questions:
-        return NeedsInfoNormalization(needs_more_info=True, needed_info=normalized_questions)
-    return NeedsInfoNormalization()
-
-
-def refine_needed_info_questions(user_prompt: str, needed_info: list[str], user_id: str | None = None, session_id: str | None = None) -> list[str]:
-    """
-    Rewrite needed-info questions to be concrete/measurable (non-generic).
-    Example: avoid "Do you meet the requirements?" and ask for exact level/value/date.
-    """
-    if not needed_info:
-        return []
-
-    result = _invoke_parse_json(
-        build_refine_context(user_prompt, needed_info),
-        NeededInfoRefinement,
-        user_id=user_id, session_id=session_id, call_type="refine",
-    )
-    refined = _dedupe_items([
-        q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
-    ])
-    return refined if refined else needed_info
-
-
-def precheck_needed_info_intake(
-        user_prompt: str,
-        stored_summary: str,
-        followup_to_needed_info: bool,
-        user_id: str | None = None,
-        session_id: str | None = None,
-) -> NeedsInfoNormalization:
-    """
-    Pre-answer intake gate.
-    Decides if user-specific facts are required before giving an accurate response.
-    """
-    if followup_to_needed_info:
-        return NeedsInfoNormalization()
-
-    result = _invoke_parse_json(
-        build_intake_gate_context(user_prompt, stored_summary),
-        NeedsInfoNormalization,
-        user_id=user_id, session_id=session_id, call_type="intake_gate",
-    )
-    normalized_questions = _dedupe_items([
-        q.strip() for q in result.needed_info if isinstance(q, str) and q.strip()
-    ])
-    if result.needs_more_info and normalized_questions:
-        return NeedsInfoNormalization(needs_more_info=True, needed_info=normalized_questions)
-    return NeedsInfoNormalization()
 
 
 async def build_context_messages(session_id: str) -> list:

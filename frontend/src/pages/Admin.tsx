@@ -5,16 +5,18 @@ import { UploadedFilesCard } from '../components/admin/UploadedFilesCard';
 import { UploadModal } from '../components/admin/UploadModal';
 import { CostDashboard } from '../components/admin/CostDashboard';
 import { EmbeddingStatus } from '../components/admin/EmbeddingStatus';
+import { PromptsCard } from '../components/admin/PromptsCard';
 import * as adminApi from '../api/admin';
 import type { UploadedFileInfo } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 
-type TabKey = 'tracking' | 'upload' | 'embedding';
+type TabKey = 'tracking' | 'upload' | 'embedding' | 'prompts';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'tracking', label: 'Tracking' },
   { key: 'upload', label: 'File Upload' },
   { key: 'embedding', label: 'Embedding Status' },
+  { key: 'prompts', label: 'Prompts' },
 ];
 
 export function Admin() {
@@ -115,6 +117,8 @@ function AdminDashboard() {
         )}
 
         {activeTab === 'embedding' && <EmbeddingStatus />}
+
+        {activeTab === 'prompts' && <PromptsCard />}
       </div>
 
       <UploadModal

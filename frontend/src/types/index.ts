@@ -152,4 +152,19 @@ export interface ActiveModels {
   extractor_model: string;
 }
 
+export interface PromptConfig {
+  key: string;
+  value: string;
+  default_value: string;
+  is_custom: boolean;
+}
+
+export interface PromptVersion {
+  id: string;
+  prompt_key: string;
+  value: string;
+  version: number;
+  created_at: string;
+}
+
 

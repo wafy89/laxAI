@@ -5,6 +5,7 @@ from datetime import datetime
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from typing import Any
 
 from backend.core.auth import get_current_admin_user
 from backend.db.api.models import UserModel, UploadedFileModel
@@ -301,3 +302,67 @@ async def update_models(
         set_active_model("extractor", body.extractor_model)
 
     return get_active_models()
+
+
+# ── Prompt Configuration ─────────────────────────────────────────────────
+
+
+@router.get("/prompts")
+async def get_prompts(
+    current_user: UserModel = Depends(get_current_admin_user),
+):
+    """List all configurable prompts with current values and defaults."""
+    from ai_engine.services.prompt_service import get_all_prompts
+    return get_all_prompts()
+
+
+class PromptUpdateRequest(BaseModel):
+    key: str
+    value: str
+
+
+@router.put("/prompts")
+async def update_prompt(
+    body: PromptUpdateRequest,
+    current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Update a prompt value, saving the old value as a version."""
+    from ai_engine.services.prompt_service import set_prompt
+    return set_prompt(body.key, body.value)
+
+
+@router.get("/prompts/{key}/versions")
+async def get_prompt_versions(
+    key: str,
+    current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Get version history for a specific prompt."""
+    from ai_engine.services.prompt_service import get_prompt_versions
+    return get_prompt_versions(key)
+
+
+@router.post("/prompts/{key}/restore/{version_id}")
+async def restore_prompt_version(
+    key: str,
+    version_id: str,
+    current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Restore a prompt to a previous version."""
+    from ai_engine.services.prompt_service import restore_prompt_version
+    try:
+        return restore_prompt_version(key, version_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.delete("/prompts/{key}")
+async def reset_prompt(
+    key: str,
+    current_user: UserModel = Depends(get_current_admin_user),
+):
+    """Reset a prompt to its default value."""
+    from ai_engine.services.prompt_service import reset_prompt
+    try:
+        return reset_prompt(key)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))

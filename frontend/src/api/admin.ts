@@ -1,5 +1,5 @@
 import api from './client';
-import type { UploadResponse, UploadedFileInfo, CostSummary, ActiveModels } from '../types';
+import type { UploadResponse, UploadedFileInfo, CostSummary, ActiveModels, PromptConfig, PromptVersion } from '../types';
 import type { CancelToken } from 'axios';
 
 export async function uploadAdminFile(file: File, cancelToken?: CancelToken): Promise<UploadResponse> {
@@ -45,5 +45,32 @@ export async function setActiveModels(models: Partial<ActiveModels>): Promise<Ac
 
 export async function getVectorStoreInfo(): Promise<any> {
   const response = await api.get('/admin/vector-store-info');
+  return response.data;
+}
+
+// ── Prompt Configuration API ──────────────────────────────────────────────
+
+export async function getPrompts(): Promise<PromptConfig[]> {
+  const response = await api.get<PromptConfig[]>('/admin/prompts');
+  return response.data;
+}
+
+export async function updatePrompt(key: string, value: string): Promise<PromptConfig> {
+  const response = await api.put<PromptConfig>('/admin/prompts', { key, value });
+  return response.data;
+}
+
+export async function getPromptVersions(key: string): Promise<PromptVersion[]> {
+  const response = await api.get<PromptVersion[]>(`/admin/prompts/${key}/versions`);
+  return response.data;
+}
+
+export async function restorePromptVersion(key: string, versionId: string): Promise<PromptConfig> {
+  const response = await api.post<PromptConfig>(`/admin/prompts/${key}/restore/${versionId}`);
+  return response.data;
+}
+
+export async function resetPrompt(key: string): Promise<PromptConfig> {
+  const response = await api.delete<PromptConfig>(`/admin/prompts/${key}`);
   return response.data;
 }

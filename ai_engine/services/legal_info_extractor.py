@@ -9,33 +9,7 @@ from ai_engine.services.summarization_service import (
 )
 from ai_engine.services.llm_factory import get_extractor_llm
 from ai_engine.services.cost_tracker import record_usage
-
-_EXTRACTION_PROMPT = """You are a conversation summarizer. Given the existing summary and a new chat exchange, update the summary which has three sections:
-
-1) Language: The language the user is conversing in.
-2) User Profile: All known facts about the user.
-3) Exchange Log: Brief entries of each exchange.
-
-Rules:
-- Keep all existing facts that are NOT contradicted by the new exchange.
-- If the new exchange provides a newer/different value for a known fact in User Profile, REPLACE the old value with the new one.
-- If the new exchange contains new facts not in the existing summary, ADD them.
-- Remove facts that are explicitly retracted.
-- Language section: set it to the language of the user's message (e.g., "Arabic", "English", "French", "Spanish", etc.). If already set, only update if the language changes.
-- Add an entry to the Exchange Log for this exchange:
-   - User asked: {user_prompt}
-   - Response: [very short summary of the assistant response]
-- Do NOT add speculative or inferred information — only extract explicitly stated facts.
-- Keep the output in the same three-section format.
-
-Existing summary:
-{existing_summary}
-
-New exchange:
-User: {user_prompt}
-Assistant: {ai_response}
-
-Output ONLY the updated summary (no introductions, no labels, no JSON wrapper):"""
+from ai_engine.services.prompt_service import get_prompt
 
 
 def update_summary_from_exchange(
@@ -58,14 +32,13 @@ def update_summary_from_exchange(
             existing = summary_model.summary or ""
 
             extractor_llm = get_extractor_llm()
+            prompt_text = get_prompt("summary_extraction").format(
+                existing_summary=existing,
+                user_prompt=user_prompt,
+                ai_response=ai_response,
+            )
             result = extractor_llm.invoke([
-                HumanMessage(
-                    content=_EXTRACTION_PROMPT.format(
-                        existing_summary=existing,
-                        user_prompt=user_prompt,
-                        ai_response=ai_response,
-                    )
-                )
+                HumanMessage(content=prompt_text)
             ])
             record_usage(user_id, session_id or "", extractor_llm.model_name, result, "summary_extract")
             updated = result.content.strip()
