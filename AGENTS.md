@@ -4,8 +4,7 @@
 1. `python -m venv .venv && source .venv/bin/activate`
 2. `pip install -r requirements.txt`
 3. Copy `.env.example` → `.env`, fill `GROQ_API_KEY` and `SECRET_KEY`
-4. Ollama must be running locally with `bge-m3` model pulled for vector embeddings
-5. For production: fill `NEON_DATABASE_URL`; for local dev it defaults to `sqlite:///./dev.db`
+4. For production: fill `NEON_DATABASE_URL`; for local dev it defaults to `sqlite:///./dev.db`
 6. Database tables auto-create on import via `Base.metadata.create_all(bind=engine)` in `main.py` (runs at module level, not inside `create_app()`)
 
 ## Running
@@ -25,7 +24,7 @@ Both `backend/` and `ai_engine/` share one database via `backend/db/engine.py` (
 | Layer | Dir | Tables | Contents |
 |-------|-----|--------|----------|
 | API/Auth | `backend/` | users, uploaded_files, app_config, token_usage | Auth, file upload, cost tracking |
-| AI Logic | `ai_engine/` | chat_sessions, conversation_summaries, message_store, user_facts, session_fact_exclusions, document_embeddings | Chat, RAG, facts, embeddings |
+| AI Logic | `ai_engine/` | chat_sessions, conversation_summaries, message_store, user_facts, session_fact_exclusions, document_embeddings, prompt_versions | Chat, RAG, facts, embeddings, prompt version history |
 
 All models inherit `Base` from `backend/db/engine.py` — there is no separate `ai_engine/db/sqlite.py` or `ai_engine/db/engine.py`.
 
@@ -33,8 +32,7 @@ Key quirks:
 - Cross-layer imports: `backend/` imports `ai_engine/` directly; `ai_engine/` also imports `backend.db.engine` for shared DB session
 - LLMs created via `ai_engine/services/llm_factory.py` — lazy-cached per role (`chat`, `extractor`), configurable at runtime via `AppConfig` table
 - Background tasks (summary extraction + auto-title) run post-response via `BackgroundTasks`
-- Agentic file context stored in `_session_files` dict (in-memory, lost on restart)
-- `TokenUsageCallback` in `cost_tracker.py` tracks LLM token costs per call
+- Token usage tracked via `cost_tracker.py` and written to `TokenUsage` table
 
 ## Entrypoint
 `main.py:create_app()` builds FastAPI, mounts 6 routers: health, user, chat, admin, files, facts. `CORS_ORIGIN` env var controls allowed origin (defaults to `*`).
@@ -52,16 +50,15 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 - `db/engine.py` — Shared SQLAlchemy engine for both layers (`NEON_DATABASE_URL` or `sqlite:///./dev.db`)
 
 ### ai_engine/
-- `agent/core/main_agent.py` — Agent executor + `run_legal_assistant_agent`
-- `agent/tools/` — `search_german_legal_documents`, `ask_for_clarifying_information`, file content tools
 - `services/llm_factory.py` — LLM factory with role-based caching, hot-reload via `reload_llm(role)`
+- `services/prompt_service.py` — Configurable prompt management with version history (12 prompt keys, Admin UI)
 - `services/cost_tracker.py` — Token cost tracking using `tokencost` library, writes to `TokenUsage` table
 - `services/fact_service.py` — User fact CRUD + per-session exclusion logic
 - `services/chat_history_service.py` — LangChain `SQLChatMessageHistory` wrapper with dedup
 - `services/langfuse_service.py` — Tracing via Langfuse 4.x API
-- `db/vector_store.py` — PGVectorStore for embeddings (no-op fallback for SQLite mode). Replaces old FAISS index
-- `db/models.py` — All AI-layer models: `ChatSessionModel`, `ConversationSummaryModel`, `UserFact`, `SessionFactExclusion`, `TokenUsage`, `AppConfig`
-- `prompts/agent_prompts/agent_system_prompt.py` — Static agent system prompt (edit here for agent behavior)
+- `db/vector_store.py` — PGVectorStore for embeddings (no-op fallback for SQLite mode)
+- `db/models.py` — All AI-layer models: `ChatSessionModel`, `ConversationSummaryModel`, `UserFact`, `SessionFactExclusion`, `TokenUsage`, `AppConfig`, `PromptVersion`
+- `prompts/prompt_builder.py` — Assembles system messages from configurable prompt sections
 
 ### frontend/
 - React 19 + Vite 8 + Tailwind CSS 4 + react-router-dom 7 + TypeScript 6
@@ -83,8 +80,7 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 ### Chat (prefix `/api/v1/chat`)
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| POST | `/` | JWT | Legacy chat |
-| POST | `/agentic` | JWT | Agent-based chat |
+| POST | `/` | JWT | Chat |
 | GET | `/history` | JWT | Chat history |
 | GET | `/sessions` | JWT | List sessions |
 | POST | `/sessions` | JWT | Create session |
@@ -115,6 +111,11 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 | GET | `/cost-summary` | Token cost summary (supports `?start=` and `?end=`) |
 | GET | `/models` | Get active LLM models |
 | PUT | `/models` | Set active LLM models |
+| GET | `/prompts` | List configurable prompts |
+| PUT | `/prompts` | Update a prompt (saves old version) |
+| GET | `/prompts/{key}/versions` | Version history for a prompt |
+| POST | `/prompts/{key}/restore/{id}` | Restore a previous version |
+| DELETE | `/prompts/{key}` | Reset prompt to default |
 
 ### Other
 | Method | Path | Purpose |
@@ -124,25 +125,19 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 
 ## Chat Flows
 
-### Legacy (`POST /api/v1/chat/`)
-1. Intake gate (`precheck_needed_info_intake`) — skipped if file uploaded
-2. RAG: `retrieve_context_docs` (via PGVectorStore, 3 docs via bge-m3)
+### `POST /api/v1/chat/`
+1. RAG: `retrieve_context_docs` (via PGVectorStore, 3 docs via FastEmbed)
+2. Compose system prompt from 7 configurable sections (role, objective, priority, rules, mode, tone, language)
 3. LLM → post-process `[NEEDS_INFO]` / `[USED_RAG_CONTEXT]` tokens
 
-### Agentic (`POST /api/v1/chat/agentic`)
-1. Tools: `search_german_legal_documents`, `ask_for_clarifying_information`
-2. File content injected as SystemMessage (only on fresh uploads via `is_fresh_upload` flag, not from history)
-3. Needs-info detection priority: tool call → `[NEEDS_INFO]` token → JSON object → normalizer fallback
-4. `ask_for_clarifying_information` short-circuits when file is present
-
 ## Behavioral Rules
-- **Needs info**: Legacy emits `[NEEDS_INFO]` + JSON; agentic calls clarification tool. Follow-up mode bypasses intake gate, strips `[NEEDS_INFO]`
-- **Citations**: LLM outputs `[USED_RAG_CONTEXT]` iff RAG was used. Post-processing: token present → keep citations; absent → clear. `rag_used` determined by token, NOT tool invocation
-- **File upload**: Intake gate skipped. Legacy: prepended as `[Uploaded File Content]`. Agentic: injected as SystemMessage with priority instruction (only on fresh upload, not from history)
-- **Current question priority**: All prompts start with "Your primary focus is the user's most recent question..."
+- **Needs info**: Chat emits `[NEEDS_INFO]` + JSON. Follow-up mode strips `[NEEDS_INFO]`
+- **Citations**: LLM outputs `[USED_RAG_CONTEXT]` iff RAG was used. Post-processing: token present → keep citations; absent → clear
+- **File upload**: Prepended as `[Uploaded File Content]` before user message
 - **Background extractor**: `update_summary_from_exchange` runs post-response, newer facts override older
 - **Rate limiting**: 20 requests/hour per user, 50 requests/5 minutes global (in-memory, resets on restart)
 - **File storage**: R2 in production (all 4 `R2_*` env vars required), local `uploads/` directory in dev
+- **Prompt configuration**: All prompts configurable via Admin Dashboard → Prompts tab, with version history
 
 ## Env Vars
 | Variable | Required | Default | Purpose |
@@ -150,7 +145,7 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 | `GROQ_API_KEY` | Yes | — | LLM provider |
 | `SECRET_KEY` | Yes | — | JWT signing |
 | `NEON_DATABASE_URL` | No* | `sqlite:///./dev.db` | PostgreSQL DB (*required for production; SQLite is dev-only, PGVector/embeddings are no-op) |
-| `OLLAMA_BASE_URL` | No | `http://localhost:11434` | Local embeddings |
+
 | `R2_ACCOUNT_ID` | No | — | Cloudflare R2 (file storage) |
 | `R2_ACCESS_KEY_ID` | No | — | Cloudflare R2 |
 | `R2_SECRET_ACCESS_KEY` | No | — | Cloudflare R2 |
@@ -160,9 +155,5 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 
 ## Important Constraints
 - **SQLite dev mode is limited**: PGVector embedding operations are no-ops when using SQLite (vector search returns empty). Full functionality requires `NEON_DATABASE_URL`.
-- **Agentic file state in-memory**: `_session_files` dict is lost on server restart — file context for in-progress agentic sessions will not survive a restart.
 - **Periodic cleanup**: A background task clears private sessions inactive for >1 hour (runs every 5 minutes).
 - **Schema migration in main.py**: `ALTER TABLE uploaded_files ADD COLUMN chunks_count INTEGER` runs at import time with silent catch for "column already exists". Not a proper migration system.
-
-## TODOs
-- **TODO: Fix total chunks when changing embedding models.** Currently hardcoded for bge-m3 (1024-dim). If switching to a different embedding model, recalculate `vector_size` in `PGVectorStore` creation (`ai_engine/db/vector_store.py:88`). The `backend/services/embedding_service.py` FAISS rebuild logic also needs the dimension updated (though FAISS is no longer used, the embedding service may still reference it).
