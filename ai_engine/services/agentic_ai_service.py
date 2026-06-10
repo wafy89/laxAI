@@ -1,4 +1,5 @@
 """Agentic chat service that runs alongside the legacy AI flow."""
+import asyncio
 import json
 from typing import Any
 
@@ -24,8 +25,22 @@ from ai_engine.services.langfuse_service import (
 )
 from ai_engine.services.llm_factory import get_chat_llm
 
-_agentic_llm = get_chat_llm()
-_agent_executor = create_legal_assistant_agent(_agentic_llm)
+_agentic_llm = None
+_agent_executor = None
+
+
+def _get_agentic_llm():
+    global _agentic_llm
+    if _agentic_llm is None:
+        _agentic_llm = get_chat_llm()
+    return _agentic_llm
+
+
+def _get_agent_executor():
+    global _agent_executor
+    if _agent_executor is None:
+        _agent_executor = create_legal_assistant_agent(_get_agentic_llm())
+    return _agent_executor
 
 
 def _latest_needed_info_from_history(messages: list[Any]) -> list[str]:
@@ -55,7 +70,7 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
         needed_info_from_prev = _latest_needed_info_from_history(history_before_user_message)
 
-        stored_summary = "" if is_private else resolve_session_summary(user_id, session_id)
+        stored_summary = "" if is_private else await asyncio.to_thread(resolve_session_summary, user_id, session_id)
 
         user_msg = prompt.strip()
         if file_context:
@@ -73,7 +88,7 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
             context_messages = context_messages[:-1]
 
         answer, citations, needs_more_info, needed_info, rag_used = await run_legal_assistant_agent(
-            agent_executor=_agent_executor,
+            agent_executor=_get_agent_executor(),
             user_id=user_id,
             session_id=session_id,
             user_prompt=prompt.strip(),
@@ -82,7 +97,7 @@ async def process_chat_agentic(user_id: str, session_id: str, prompt: str, file_
             file_context=file_context,
             followup_to_needed_info=followup_to_needed_info,
             needed_info_from_prev=needed_info_from_prev,
-            model_name=_agentic_llm.model_name,
+            model_name=_get_agentic_llm().model_name,
             invoke_config=build_langfuse_runnable_config(
                 mode="agentic",
                 user_id=user_id,

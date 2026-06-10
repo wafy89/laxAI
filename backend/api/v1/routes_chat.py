@@ -244,18 +244,18 @@ async def chat_with_ai(
     return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "legacy")
 
 
-@router.post("/agentic", response_model=AIResponse)
-async def chat_with_ai_agentic(
-        request: Request,
-        background_tasks: BackgroundTasks,
-        prompt: str | None = Form(default=None),
-        file: UploadFile | None = File(default=None),
-        session_id: str | None = Form(default=None),
-        current_user: UserModel = Depends(get_current_active_user),
-        _=Depends(rate_limit),
-):
-    """Agentic chat endpoint with per-session persistence (JWT protected)."""
-    return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "agentic")
+# @router.post("/agentic", response_model=AIResponse)
+# async def chat_with_ai_agentic(
+#         request: Request,
+#         background_tasks: BackgroundTasks,
+#         prompt: str | None = Form(default=None),
+#         file: UploadFile | None = File(default=None),
+#         session_id: str | None = Form(default=None),
+#         current_user: UserModel = Depends(get_current_active_user),
+#         _=Depends(rate_limit),
+# ):
+#     """Agentic chat endpoint with per-session persistence (JWT protected)."""
+#     return await _handle_chat_request(request, background_tasks, prompt, file, session_id, current_user, "agentic")
 
 
 @router.get("/history", response_model=ChatHistory)

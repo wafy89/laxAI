@@ -32,7 +32,7 @@ export function Chat() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<'legacy' | 'agentic'>('agentic');
+  const [mode, setMode] = useState<'legacy' | 'agentic'>('legacy');
   const [needsInfo, setNeedsInfo] = useState<string[] | null>(null);
   const [needsDialogOpen, setNeedsDialogOpen] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);

@@ -1,5 +1,7 @@
 """AI Chat service with intelligent context management via summarization."""
+import asyncio
 import json
+import logging
 import os
 import re
 from typing import Any
@@ -235,7 +237,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         followup_to_needed_info = last_ai_requested_needed_info(history_before_user_message)
 
         from ai_engine.services.fact_service import resolve_session_summary
-        stored_summary = "" if is_private else resolve_session_summary(user_id, session_id)
+        stored_summary = "" if is_private else await asyncio.to_thread(resolve_session_summary, user_id, session_id)
 
         user_msg = prompt.strip()
         if file_context:
@@ -250,7 +252,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         retrieved_docs: list[Any] = []
         rag_trace = create_rag_trace(prompt.strip(), k=3)
         try:
-            retrieved_docs = retrieve_context_docs(prompt.strip(), k=3)
+            retrieved_docs = await asyncio.to_thread(retrieve_context_docs, prompt.strip(), 3)
         except Exception as rag_error:
             print(f"RAG retrieval error (non-blocking): {rag_error}")
             if rag_trace:
@@ -265,7 +267,8 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         if effective_file:
             precheck = None
         else:
-            precheck = precheck_needed_info_intake(
+            precheck = await asyncio.to_thread(
+                precheck_needed_info_intake,
                 user_prompt=prompt.strip(),
                 stored_summary=stored_summary,
                 followup_to_needed_info=followup_to_needed_info,
@@ -274,7 +277,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             )
 
         if precheck and precheck.needs_more_info and precheck.needed_info:
-            needed_info = refine_needed_info_questions(prompt, precheck.needed_info, user_id=user_id, session_id=session_id)
+            needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, precheck.needed_info, user_id=user_id, session_id=session_id)
             response_for_history = (
                 f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
             )
@@ -316,19 +319,14 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             endpoint="/api/v1/chat",
         )
 
-        print("\n" + "=" * 80)
-        print(f"[LEGACY LLM CONTEXT] session_id={session_id} | {len(context)} messages")
-        for i, msg in enumerate(context):
-            role = type(msg).__name__.replace("Message", "")
-            preview = str(msg.content).replace("\n", " ")
-            print(f"  [{i}] {role}: {preview}")
-        print("=" * 80 + "\n")
+        _log = logging.getLogger(__name__)
+        _log.debug("LEGACY LLM CONTEXT session_id=%s | %d messages", session_id, len(context))
 
         chat_llm = get_chat_llm()
         if trace_config:
-            response = chat_llm.invoke(context, config=trace_config)
+            response = await asyncio.to_thread(chat_llm.invoke, context, config=trace_config)
         else:
-            response = chat_llm.invoke(context)
+            response = await asyncio.to_thread(chat_llm.invoke, context)
         record_usage(user_id, session_id, chat_llm.model_name, response, "chat_main")
         response_text = response.content
 
@@ -341,10 +339,10 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             needs_more_info = True
             needed_info = extract_needed_info(response_text)
             if not needed_info:
-                normalized = normalize_response_contract(prompt, response_text, user_id=user_id, session_id=session_id)
+                normalized = await asyncio.to_thread(normalize_response_contract, prompt, response_text, user_id=user_id, session_id=session_id)
                 if normalized.needs_more_info:
                     needed_info = normalized.needed_info
-            needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
+            needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
             final_answer = build_needs_more_info_answer()
             if needed_info:
                 response_for_history = (
@@ -354,10 +352,10 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             needs_more_info = True
             needed_info = extract_needed_info(response_text)
             if not needed_info:
-                normalized = normalize_response_contract(prompt, response_text, user_id=user_id, session_id=session_id)
+                normalized = await asyncio.to_thread(normalize_response_contract, prompt, response_text, user_id=user_id, session_id=session_id)
                 if normalized.needs_more_info:
                     needed_info = normalized.needed_info
-            needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
+            needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
             final_answer = build_needs_more_info_answer()
             if needed_info:
                 response_for_history = (
@@ -370,17 +368,17 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
             if json_items is not None:
                 needs_more_info = True
                 needed_info = json_items
-                needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
+                needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
                 final_answer = build_needs_more_info_answer()
                 response_for_history = (
                     f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
                 )
             else:
-                normalized = normalize_response_contract(prompt, response_text, user_id=user_id, session_id=session_id)
+                normalized = await asyncio.to_thread(normalize_response_contract, prompt, response_text, user_id=user_id, session_id=session_id)
                 if normalized.needs_more_info:
                     needs_more_info = True
                     needed_info = normalized.needed_info
-                    needed_info = refine_needed_info_questions(prompt, needed_info, user_id=user_id, session_id=session_id)
+                    needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
                     final_answer = build_needs_more_info_answer()
                     response_for_history = (
                         f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
