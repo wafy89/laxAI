@@ -226,7 +226,7 @@ async def get_vector_store_info(
                         cmetadata->>'source' AS source,
                         COUNT(*) AS chunks,
                         SUM(LENGTH(document)) AS total_chars
-                    FROM document_embeddings
+                    FROM langchain_pg_embedding
                     WHERE cmetadata->>'source' IS NOT NULL
                     GROUP BY cmetadata->>'source'
                     ORDER BY chunks DESC

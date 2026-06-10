@@ -1,7 +1,7 @@
 """PGVectorStore configuration for document embeddings (RAG).
 
 Replaces the old FAISS implementation. Vectors persist automatically
-in PostgreSQL via the langchain-postgres PGVectorStore.
+in PostgreSQL via the langchain-postgres PGVector.
 When using SQLite (local dev fallback), all operations are no-ops.
 """
 from typing import Any
@@ -64,7 +64,7 @@ def delete_documents_by_file_id(file_id: str) -> int:
     from sqlalchemy import text
     with SessionLocal() as db:
         result = db.execute(
-            text("DELETE FROM document_embeddings WHERE file_id = :file_id"),
+            text("DELETE FROM langchain_pg_embedding WHERE cmetadata->>'file_id' = :file_id"),
             {"file_id": file_id},
         )
         db.commit()
@@ -72,22 +72,18 @@ def delete_documents_by_file_id(file_id: str) -> int:
 
 
 def _get_pg_vector_store():
-    """Create or return cached PGVectorStore (PostgreSQL only)."""
+    """Create or return cached PGVector store (PostgreSQL only)."""
     global _pg_vector_store
     if _pg_vector_store is not None:
         return _pg_vector_store
 
-    from langchain_postgres import PGVectorStore
-    from langchain_postgres.v2.engine import PGEngine
+    from langchain_postgres import PGVector
 
     embeddings = get_embeddings_model()
-    pg_engine = PGEngine.from_connection_string(
-        url=str(engine.url),
-    )
-    _pg_vector_store = PGVectorStore.create(
+    _pg_vector_store = PGVector(
         embeddings=embeddings,
-        table_name=DOCUMENTS_TABLE,
-        engine=pg_engine,
-        vector_size=EMBEDDING_DIM,
+        connection=DATABASE_URL,
+        collection_name=DOCUMENTS_TABLE,
+        use_jsonb=True,
     )
     return _pg_vector_store
