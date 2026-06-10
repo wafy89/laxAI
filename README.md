@@ -90,12 +90,6 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 The app automatically detects `frontend/dist/` and serves it as a static site. API routes and `/docs` take precedence over frontend routes.
 
-### 4. Recommended Platform
-
-- **Render** — Web Service from GitHub repo, Python runtime, start command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- **Railway** — Similar setup, auto-detects Python project
-- **Fly.io** — Dockerfile-based, good for EU regions
-
 ---
 
 ## Architecture
