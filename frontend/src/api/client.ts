@@ -46,9 +46,9 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError);
-        const isAuthPage = window.location.pathname === '/login' || window.location.pathname === '/register';
+        const isAuthPage = window.location.pathname === '/' || window.location.pathname === '/login' || window.location.pathname === '/register';
         if (!isAuthPage) {
-          window.location.href = '/login';
+          window.location.href = '/';
         }
         return Promise.reject(refreshError);
       } finally {
