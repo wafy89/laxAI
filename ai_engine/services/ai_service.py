@@ -264,35 +264,6 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
 
         citations = build_citations(retrieved_docs)
 
-        if effective_file:
-            precheck = None
-        else:
-            precheck = await asyncio.to_thread(
-                precheck_needed_info_intake,
-                user_prompt=prompt.strip(),
-                stored_summary=stored_summary,
-                followup_to_needed_info=followup_to_needed_info,
-                user_id=user_id,
-                session_id=session_id,
-            )
-
-        if precheck and precheck.needs_more_info and precheck.needed_info:
-            needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, precheck.needed_info, user_id=user_id, session_id=session_id)
-            response_for_history = (
-                f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-            )
-            add_ai_message_with_citations(message_history, response_for_history, [])
-            result = {
-                "answer": build_needs_more_info_answer(),
-                "citations": [],
-                "needs_more_info": True,
-                "needed_info": needed_info
-            }
-            if chat_trace:
-                chat_trace.update(output=result)
-                chat_trace.end()
-            return result
-
         context = []
         context.append(
             build_system_message(
@@ -335,51 +306,14 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         final_answer = response_text
         response_for_history = response_text
 
-        if response_text.strip().startswith("[NEEDS_INFO]") and not followup_to_needed_info and not effective_file:
-            needs_more_info = True
-            needed_info = extract_needed_info(response_text)
-            if not needed_info:
-                normalized = await asyncio.to_thread(normalize_response_contract, prompt, response_text, user_id=user_id, session_id=session_id)
-                if normalized.needs_more_info:
-                    needed_info = normalized.needed_info
-            needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
-            final_answer = build_needs_more_info_answer()
-            if needed_info:
-                response_for_history = (
-                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-                )
-        elif response_text.strip().startswith("[NEEDS_INFO]") and effective_file:
-            needs_more_info = True
-            needed_info = extract_needed_info(response_text)
-            if not needed_info:
-                normalized = await asyncio.to_thread(normalize_response_contract, prompt, response_text, user_id=user_id, session_id=session_id)
-                if normalized.needs_more_info:
-                    needed_info = normalized.needed_info
-            needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
-            final_answer = build_needs_more_info_answer()
-            if needed_info:
-                response_for_history = (
-                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-                )
-        elif response_text.strip().startswith("[NEEDS_INFO]") and followup_to_needed_info:
-            final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
-        elif not followup_to_needed_info and not effective_file:
-            json_items = try_parse_needs_info_json(response_text)
-            if json_items is not None:
-                needs_more_info = True
-                needed_info = json_items
-                needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
-                final_answer = build_needs_more_info_answer()
-                response_for_history = (
-                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-                )
+        if response_text.strip().startswith("[NEEDS_INFO]"):
+            if followup_to_needed_info:
+                final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
             else:
-                normalized = await asyncio.to_thread(normalize_response_contract, prompt, response_text, user_id=user_id, session_id=session_id)
-                if normalized.needs_more_info:
-                    needs_more_info = True
-                    needed_info = normalized.needed_info
-                    needed_info = await asyncio.to_thread(refine_needed_info_questions, prompt, needed_info, user_id=user_id, session_id=session_id)
-                    final_answer = build_needs_more_info_answer()
+                needs_more_info = True
+                needed_info = extract_needed_info(response_text)
+                final_answer = build_needs_more_info_answer()
+                if needed_info:
                     response_for_history = (
                         f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
                     )
