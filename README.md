@@ -2,6 +2,8 @@
 
 An intelligent chat application for German legal guidance. Upload legal documents, ask questions in natural language, and get AI-powered answers with citations from verified sources.
 
+> **Note on performance:** This app runs on free-tier services (Render, Groq, Neon). Response times can be slower than paid alternatives — especially on the first request after inactivity (cold start ~5-10s). The LLM models used (llama-3.3-70b-versatile, llama-3.1-8b-instant) are also free-tier. Responses are typically generated within 3-8 seconds.
+
 Built through iterative AI-assisted development (vibe coding). The system architecture, database design, LLM pipeline, and deployment configuration were designed and refined by me.
 
 ---
