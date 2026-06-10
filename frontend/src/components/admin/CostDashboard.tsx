@@ -228,8 +228,8 @@ export function CostDashboard() {
               <input
                 type="text"
                 value={chatModel}
-                onChange={(e) => setChatModel(e.target.value)}
-                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-accent-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
+                disabled
+                className="w-full rounded border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm text-neutral-500 cursor-not-allowed dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-500"
                 placeholder="llama-3.3-70b-versatile"
               />
             </div>
@@ -238,8 +238,8 @@ export function CostDashboard() {
               <input
                 type="text"
                 value={extractorModel}
-                onChange={(e) => setExtractorModel(e.target.value)}
-                className="w-full rounded border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-accent-500 focus:outline-none dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:placeholder-neutral-600"
+                disabled
+                className="w-full rounded border border-neutral-300 bg-neutral-100 px-3 py-2 text-sm text-neutral-500 cursor-not-allowed dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-500"
                 placeholder="llama-3.1-8b-instant"
               />
             </div>
