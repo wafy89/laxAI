@@ -24,10 +24,19 @@ Base.metadata.create_all(bind=engine)
 
 
 def _cleanup_stale_files():
-    """On startup, remove DB records + embeddings for files missing from storage.
-    Uses file_exists() which handles both R2 (S3 API) and local filesystem."""
+    """On startup, remove DB records + embeddings for files missing from R2 storage.
+
+    In local-dev mode (no R2), the filesystem is ephemeral on Render/Docker so we
+    never delete — the files exist within the current container's lifecycle and a
+    missing file just means the container was recreated, not that the upload failed.
+    """
+    from backend.services.file_storage import _is_r2_configured, file_exists, StorageError
+
+    if not _is_r2_configured():
+        print("[STARTUP] Local storage mode — skipping stale-file cleanup")
+        return
+
     from backend.db.api.models import UploadedFileModel
-    from backend.services.file_storage import file_exists, StorageError
 
     db = SessionLocal()
     try:
