@@ -49,7 +49,17 @@ async def admin_upload_file(
         UploadedFileModel.content_hash == content_hash
     ).first()
     if existing:
-        return existing_record_response(existing)
+        # If the physical file is gone (e.g. container restart wiped local storage),
+        # remove the stale record and allow a fresh upload.
+        try:
+            if not file_exists(existing.file_path):
+                delete_vector_embeddings(existing.id)
+                db.delete(existing)
+                db.commit()
+            else:
+                return existing_record_response(existing)
+        except StorageError:
+            return existing_record_response(existing)
 
     # Save the file via storage service (R2 or local fallback)
     try:

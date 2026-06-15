@@ -54,8 +54,9 @@ def _get_cache_dir() -> str:
 def get_embeddings_model():
     """Get or create the cached FastEmbed embeddings model.
 
+    Threads & max_length are kept low to stay within Render's 512 MB limit.
     The model is loaded once and reused across all calls to avoid
-    loading multiple copies into memory (critical on Render's 512 MB tier).
+    loading multiple copies into memory.
     """
     global _embeddings_model
     if _embeddings_model is not None:
@@ -64,6 +65,9 @@ def get_embeddings_model():
     _embeddings_model = FastEmbedEmbeddings(
         model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         cache_dir=_get_cache_dir(),
+        threads=1,
+        max_length=256,
+        providers=["CPUExecutionProvider"],
     )
     return _embeddings_model
 
