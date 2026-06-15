@@ -4,6 +4,8 @@ Replaces the old FAISS implementation. Vectors persist automatically
 in PostgreSQL via the langchain-postgres PGVector.
 When using SQLite (local dev fallback), all operations are no-ops.
 """
+import os
+from pathlib import Path
 from typing import Any
 
 from langchain_community.embeddings import FastEmbedEmbeddings
@@ -30,10 +32,29 @@ class _NoopVectorStore:
         return self.add_documents(documents, **kwargs)
 
 
+def _get_cache_dir() -> str:
+    """Resolve the FastEmbed model cache directory.
+
+    Uses FASTEMBED_CACHE_DIR env var if set, otherwise defaults to
+    .fastembed_cache/ in the project root.  On Render, /tmp is ephemeral
+    so we avoid it — the project directory persists for the lifetime
+    of the service instance.
+    """
+    env_dir = os.getenv("FASTEMBED_CACHE_DIR")
+    if env_dir:
+        return env_dir
+
+    project_root = Path(__file__).resolve().parent.parent.parent
+    cache_dir = project_root / ".fastembed_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return str(cache_dir)
+
+
 def get_embeddings_model():
     """Get FastEmbed embeddings model (lightweight, no torch, supports German)."""
     return FastEmbedEmbeddings(
         model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        cache_dir=_get_cache_dir(),
     )
 
 

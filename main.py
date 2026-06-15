@@ -23,6 +23,40 @@ from backend.db.engine import engine, Base, SessionLocal
 Base.metadata.create_all(bind=engine)
 
 
+def _warm_embeddings_model():
+    """Eagerly download and cache the FastEmbed ONNX model at startup.
+
+    Retries up to 3 times with exponential backoff.  Clears a corrupted
+    cache (partial download) between attempts so stale blobs don't block
+    re-download.
+    """
+    import time
+    import shutil
+    from ai_engine.db.vector_store import _IS_SQLITE, get_embeddings_model, _get_cache_dir
+
+    if _IS_SQLITE:
+        print("[STARTUP] SQLite mode — skipping embedding model warm-up")
+        return
+
+    cache_dir = _get_cache_dir()
+    for attempt in range(1, 4):
+        print(f"[STARTUP] Warming FastEmbed model (attempt {attempt}/3)...")
+        try:
+            model = get_embeddings_model()
+            _ = model.embed_query("warm-up")
+            print("[STARTUP] FastEmbed model ready")
+            return
+        except Exception as exc:
+            print(f"[STARTUP] Attempt {attempt} failed: {exc}")
+            if attempt < 3:
+                wait = 2 ** attempt
+                print(f"[STARTUP] Clearing cache & retrying in {wait}s...")
+                shutil.rmtree(cache_dir, ignore_errors=True)
+                time.sleep(wait)
+
+    print("[STARTUP] FastEmbed model warm-up failed after 3 attempts (will retry on first use)")
+
+
 def _cleanup_stale_files():
     """On startup, remove DB records + embeddings for files missing from storage.
     Uses file_exists() which handles both R2 (S3 API) and local filesystem."""
@@ -86,6 +120,7 @@ async def _periodic_private_cleanup(interval: int = 300):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _cleanup_stale_files()
+    _warm_embeddings_model()
     task = asyncio.create_task(_periodic_private_cleanup())
     yield
     task.cancel()

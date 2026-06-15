@@ -45,6 +45,9 @@ uploads/
 # Vector DB
 faiss_index/
 
+# FastEmbed model cache
+.fastembed_cache/
+
 # OS files
 .DS_Store
 Thumbs.db
