@@ -17,6 +17,7 @@ EMBEDDING_DIM = 384
 
 _IS_SQLITE = str(engine.url).startswith("sqlite")
 _pg_vector_store = None
+_embeddings_model = None
 
 
 class _NoopVectorStore:
@@ -51,11 +52,20 @@ def _get_cache_dir() -> str:
 
 
 def get_embeddings_model():
-    """Get FastEmbed embeddings model (lightweight, no torch, supports German)."""
-    return FastEmbedEmbeddings(
+    """Get or create the cached FastEmbed embeddings model.
+
+    The model is loaded once and reused across all calls to avoid
+    loading multiple copies into memory (critical on Render's 512 MB tier).
+    """
+    global _embeddings_model
+    if _embeddings_model is not None:
+        return _embeddings_model
+
+    _embeddings_model = FastEmbedEmbeddings(
         model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         cache_dir=_get_cache_dir(),
     )
+    return _embeddings_model
 
 
 def get_vector_store():
