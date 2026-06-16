@@ -8,8 +8,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-from langchain_community.embeddings import FastEmbedEmbeddings
-
 from backend.db.engine import engine, SessionLocal, DATABASE_URL
 
 DOCUMENTS_TABLE = "document_embeddings"
@@ -62,6 +60,7 @@ def get_embeddings_model():
     if _embeddings_model is not None:
         return _embeddings_model
 
+    from langchain_community.embeddings import FastEmbedEmbeddings
     _embeddings_model = FastEmbedEmbeddings(
         model_name="BAAI/bge-small-en-v1.5",
         cache_dir=_get_cache_dir(),

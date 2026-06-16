@@ -95,8 +95,6 @@ async def _periodic_private_cleanup(interval: int = 300):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _cleanup_stale_files()
-    from backend.services.embedding_service import preload_embedding_model
-    preload_embedding_model()
     task = asyncio.create_task(_periodic_private_cleanup())
     yield
     task.cancel()
