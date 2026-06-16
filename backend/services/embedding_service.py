@@ -1,24 +1,22 @@
 """Embedding service: manages background embedding of uploaded files.
 
-Runs embedding in a dedicated subprocess so ONNX model memory is
-freed as soon as the worker exits — critical for Render's 512 MB tier.
+Runs embedding in a background thread (same process) to keep memory
+under Render's 512 MB limit — avoids OOM from spawning a full subprocess.
 """
-import subprocess
-import sys
 import os
+import threading
 
 from fastapi import status
 from fastapi.responses import JSONResponse
 
 from backend.db.api.models import UploadedFileModel
 from backend.db.engine import SessionLocal
-
-
-_WORKER = os.path.join(os.path.dirname(__file__), "../../ai_engine/services/embed_worker.py")
+from backend.services.file_storage import download_file, is_r2_configured
+from ai_engine.services.rag_service import load_and_embed_file
 
 
 def run_embedding(file_id: str, file_path: str):
-    """Run embedding in a subprocess, updating DB status."""
+    """Run embedding in a background thread, updating DB status."""
     print(f"[EMBED] Starting embedding for file_id={file_id} path={file_path}")
 
     db = SessionLocal()
@@ -30,47 +28,52 @@ def run_embedding(file_id: str, file_path: str):
     finally:
         db.close()
 
-    worker_path = os.path.abspath(_WORKER)
-    print(f"[EMBED] Spawning: {sys.executable} {worker_path} {file_id} {file_path}")
-    proc = subprocess.Popen(
-        [sys.executable, worker_path, file_id, file_path],
-    )
-
+    temp_path = None
     try:
-        retcode = proc.wait(timeout=1000)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
-        print(f"[EMBED] Timeout for file_id={file_id}")
-        db = SessionLocal()
-        try:
-            record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
-            if record:
-                record.embedding_status = "error"
-                record.error_message = "Embedding timed out after 1000 seconds"
-                db.commit()
-        finally:
-            db.close()
-        return
+        if is_r2_configured():
+            print(f"[EMBED] Downloading from R2: {file_path}")
+            file_bytes = download_file(file_path)
+            print(f"[EMBED] Downloaded {len(file_bytes)} bytes")
+            filename = os.path.basename(file_path)
+            temp_path = os.path.join("/tmp", f"{file_id}_{filename}")
+            with open(temp_path, "wb") as f:
+                f.write(file_bytes)
+            actual_path = temp_path
+        else:
+            actual_path = file_path
 
-    if retcode != 0:
-        print(f"[EMBED] Failed for file_id={file_id} (exit code {retcode})")
-        db = SessionLocal()
-        try:
-            record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
-            if record:
+        print(f"[EMBED] Calling load_and_embed_file for {actual_path}")
+        result = load_and_embed_file(actual_path, file_id)
+        print(f"[EMBED] load_and_embed_file returned: {result}")
+    except Exception as e:
+        print(f"[EMBED] Exception: {e}")
+        import traceback
+        traceback.print_exc()
+        result = {"error": str(e)}
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+            print(f"[EMBED] Cleaned up temp file")
+
+    db = SessionLocal()
+    try:
+        record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
+        if record:
+            if "error" in result:
                 record.embedding_status = "error"
-                record.error_message = f"Embedding worker exited with code {retcode}"
-                db.commit()
-        finally:
-            db.close()
-    else:
-        print(f"[EMBED] Finished for file_id={file_id}")
+                record.error_message = result["error"]
+                print(f"[EMBED] Set status to error: {result['error']}")
+            else:
+                record.embedding_status = "done"
+                record.chunks_count = result.get("chunks_added", 0)
+                print(f"[EMBED] Set status to done, chunks={record.chunks_count}")
+            db.commit()
+    finally:
+        db.close()
 
 
 def embed_in_background(file_id: str, file_path: str):
-    """Run embedding in a background subprocess."""
-    import threading
+    """Run embedding in a background thread."""
     t = threading.Thread(target=run_embedding, args=(file_id, file_path), daemon=True)
     t.start()
 
