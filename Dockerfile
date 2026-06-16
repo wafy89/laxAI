@@ -22,18 +22,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Pre-download the FastEmbed ONNX model (~17 MB) into the image so it
-# doesn't consume memory / time downloading during Render startup.
-RUN python -c "\
-import os; \
-os.environ['FASTEMBED_CACHE_DIR'] = '/app/.fastembed_cache'; \
-from langchain_community.embeddings import FastEmbedEmbeddings; \
-m = FastEmbedEmbeddings( \
-    model_name='BAAI/bge-small-en-v1.5', \
-    cache_dir='/app/.fastembed_cache'); \
-_ = m.embed_query('warm-up'); \
-print('FastEmbed model cached successfully')"
-
 # Copy frontend dist from builder
 COPY --from=frontend-builder /app/frontend/dist frontend/dist
 
