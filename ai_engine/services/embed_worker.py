@@ -14,6 +14,7 @@ load_dotenv()
 from ai_engine.services.rag_service import load_and_embed_file
 from backend.db.engine import SessionLocal
 from backend.db.api.models import UploadedFileModel
+from backend.services.file_storage import download_file, is_r2_configured
 
 
 def main(file_id: str, file_path: str) -> int:
@@ -26,7 +27,22 @@ def main(file_id: str, file_path: str) -> int:
     finally:
         db.close()
 
-    result = load_and_embed_file(file_path, file_id)
+    temp_path = None
+    if is_r2_configured():
+        file_bytes = download_file(file_path)
+        filename = os.path.basename(file_path)
+        temp_path = os.path.join("/tmp", f"{file_id}_{filename}")
+        with open(temp_path, "wb") as f:
+            f.write(file_bytes)
+        actual_path = temp_path
+    else:
+        actual_path = file_path
+
+    try:
+        result = load_and_embed_file(actual_path, file_id)
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
 
     db = SessionLocal()
     try:

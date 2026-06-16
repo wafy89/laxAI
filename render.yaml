@@ -2,7 +2,7 @@ services:
   - type: web
     name: lexai
     env: docker
-    repo: https://github.com/YOUR_USERNAME/AI-Project
+    repo: https://github.com/wafy89/laxAI
     branch: main
     dockerfilePath: ./Dockerfile
     envVars:

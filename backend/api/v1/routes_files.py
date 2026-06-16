@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from backend.core.auth import get_current_active_user
 from backend.db.api.models import UploadedFileModel, UserModel
 from backend.db.engine import get_db
-from backend.services.file_storage import download_file, StorageError
+from backend.services.file_storage import download_file as storage_download_file, StorageError
 
 router = APIRouter(tags=["Files"])
 
@@ -22,7 +22,7 @@ async def download_file(
         raise HTTPException(status_code=404, detail="File not found")
 
     try:
-        data = download_file(record.file_path)
+        data = storage_download_file(record.file_path)
     except StorageError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except FileNotFoundError:

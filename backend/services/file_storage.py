@@ -29,6 +29,11 @@ def _is_r2_configured() -> bool:
     ])
 
 
+def is_r2_configured() -> bool:
+    """Public check if R2 storage is configured."""
+    return _is_r2_configured()
+
+
 def _get_r2_client():
     import boto3
     account_id = os.getenv("R2_ACCOUNT_ID")

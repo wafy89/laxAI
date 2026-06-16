@@ -48,6 +48,9 @@ faiss_index/
 # FastEmbed model cache
 .fastembed_cache/
 
+# User data
+german lows/
+
 # OS files
 .DS_Store
 Thumbs.db
