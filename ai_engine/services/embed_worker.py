@@ -1,10 +1,15 @@
 """Standalone subprocess worker for file embedding.
 
-Spawned by embedding_service.py when a file needs embedding.
+Spawne!d by embedding_service.py when a file needs embedding.
 Runs in its own process so ONNX model memory is freed after completion.
 """
 import sys
 import os
+
+# Limit ONNX runtime threads to 1 to keep memory under 512 MB
+os.environ["OMP_NUM_THREADS"] = "1"
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+os.environ["MKL_NUM_THREADS"] = "1"
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 

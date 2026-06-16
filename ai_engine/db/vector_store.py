@@ -60,6 +60,10 @@ def get_embeddings_model():
     if _embeddings_model is not None:
         return _embeddings_model
 
+    os.environ["OMP_NUM_THREADS"] = "1"
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
+    os.environ["MKL_NUM_THREADS"] = "1"
+
     from langchain_community.embeddings import FastEmbedEmbeddings
     _embeddings_model = FastEmbedEmbeddings(
         model_name="BAAI/bge-small-en-v1.5",
