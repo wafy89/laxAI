@@ -156,6 +156,13 @@ def create_app() -> FastAPI:
 
         _API_PREFIXES = ("api/", "health", "docs", "openapi")
 
+        @app.get("/")
+        async def serve_root():
+            index_path = frontend_dist / "index.html"
+            if index_path.exists():
+                return FileResponse(str(index_path))
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+
         @app.get("/{full_path:path}", include_in_schema=False)
         async def serve_frontend(full_path: str):
             if any(full_path == p or full_path.startswith(p) for p in _API_PREFIXES):
