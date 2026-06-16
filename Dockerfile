@@ -29,7 +29,7 @@ import os; \
 os.environ['FASTEMBED_CACHE_DIR'] = '/app/.fastembed_cache'; \
 from langchain_community.embeddings import FastEmbedEmbeddings; \
 m = FastEmbedEmbeddings( \
-    model_name='sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', \
+    model_name='BAAI/bge-small-en-v1.5', \
     cache_dir='/app/.fastembed_cache'); \
 _ = m.embed_query('warm-up'); \
 print('FastEmbed model cached successfully')"

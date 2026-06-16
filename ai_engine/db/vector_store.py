@@ -63,7 +63,7 @@ def get_embeddings_model():
         return _embeddings_model
 
     _embeddings_model = FastEmbedEmbeddings(
-        model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        model_name="BAAI/bge-small-en-v1.5",
         cache_dir=_get_cache_dir(),
         threads=1,
         max_length=256,
