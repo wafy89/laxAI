@@ -31,18 +31,16 @@ def run_embedding(file_id: str, file_path: str):
         db.close()
 
     worker_path = os.path.abspath(_WORKER)
+    print(f"[EMBED] Spawning: {sys.executable} {worker_path} {file_id} {file_path}")
     proc = subprocess.Popen(
         [sys.executable, worker_path, file_id, file_path],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
     )
 
     try:
-        stdout, stderr = proc.communicate(timeout=1000)
-        retcode = proc.returncode
+        retcode = proc.wait(timeout=1000)
     except subprocess.TimeoutExpired:
         proc.kill()
-        stdout, stderr = proc.communicate()
+        proc.wait()
         print(f"[EMBED] Timeout for file_id={file_id}")
         db = SessionLocal()
         try:
@@ -56,14 +54,13 @@ def run_embedding(file_id: str, file_path: str):
         return
 
     if retcode != 0:
-        err = stderr.decode().strip() or "Unknown error"
-        print(f"[EMBED] Failed for file_id={file_id} error={err}")
+        print(f"[EMBED] Failed for file_id={file_id} (exit code {retcode})")
         db = SessionLocal()
         try:
             record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
             if record:
                 record.embedding_status = "error"
-                record.error_message = err
+                record.error_message = f"Embedding worker exited with code {retcode}"
                 db.commit()
         finally:
             db.close()

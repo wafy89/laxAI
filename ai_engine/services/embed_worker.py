@@ -18,31 +18,49 @@ from backend.services.file_storage import download_file, is_r2_configured
 
 
 def main(file_id: str, file_path: str) -> int:
+    print(f"[EMBED_WORKER] Starting file_id={file_id} path={file_path}")
+    sys.stdout.flush()
+
     db = SessionLocal()
     try:
         record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
         if record:
             record.embedding_status = "processing"
             db.commit()
+            print(f"[EMBED_WORKER] Set status to processing")
+        else:
+            print(f"[EMBED_WORKER] File record not found")
     finally:
         db.close()
 
     temp_path = None
     if is_r2_configured():
+        print(f"[EMBED_WORKER] R2 configured, downloading from R2: {file_path}")
         file_bytes = download_file(file_path)
+        print(f"[EMBED_WORKER] Downloaded {len(file_bytes)} bytes from R2")
         filename = os.path.basename(file_path)
         temp_path = os.path.join("/tmp", f"{file_id}_{filename}")
         with open(temp_path, "wb") as f:
             f.write(file_bytes)
         actual_path = temp_path
+        print(f"[EMBED_WORKER] Saved to temp file: {actual_path}")
     else:
         actual_path = file_path
+        print(f"[EMBED_WORKER] Local mode, using path: {actual_path}")
 
     try:
+        print(f"[EMBED_WORKER] Calling load_and_embed_file for {actual_path}")
         result = load_and_embed_file(actual_path, file_id)
+        print(f"[EMBED_WORKER] load_and_embed_file returned: {result}")
+    except Exception as e:
+        print(f"[EMBED_WORKER] Exception in load_and_embed_file: {e}")
+        import traceback
+        traceback.print_exc()
+        result = {"error": str(e)}
     finally:
         if temp_path and os.path.exists(temp_path):
             os.remove(temp_path)
+            print(f"[EMBED_WORKER] Cleaned up temp file: {temp_path}")
 
     db = SessionLocal()
     try:
@@ -51,9 +69,11 @@ def main(file_id: str, file_path: str) -> int:
             if "error" in result:
                 record.embedding_status = "error"
                 record.error_message = result["error"]
+                print(f"[EMBED_WORKER] Set status to error: {result['error']}")
             else:
                 record.embedding_status = "done"
                 record.chunks_count = result.get("chunks_added", 0)
+                print(f"[EMBED_WORKER] Set status to done, chunks={record.chunks_count}")
             db.commit()
     finally:
         db.close()
