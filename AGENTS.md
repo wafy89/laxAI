@@ -3,7 +3,7 @@
 ## Setup
 1. `python -m venv .venv && source .venv/bin/activate`
 2. `pip install -r requirements.txt`
-3. Copy `.env.example` → `.env`, fill `GROQ_API_KEY` and `SECRET_KEY`
+3. Copy `.env.example` → `.env`, fill `GROQ_API_KEY`, `SECRET_KEY`, and `JINA_API_KEY`
 4. For production: fill `NEON_DATABASE_URL`; for local dev it defaults to `sqlite:///./dev.db`
 6. Database tables auto-create on import via `Base.metadata.create_all(bind=engine)` in `main.py` (runs at module level, not inside `create_app()`)
 
@@ -44,7 +44,7 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 
 ### backend/
 - `core/auth.py` — JWT (HS256, 30min access / 7-day refresh), bcrypt, reads Bearer header first then cookie fallback
-- `services/embedding_service.py` — Background PGVector embedding (with timeout), delegates to `ai_engine/services/rag_service.py`
+- `services/embedding_service.py` — Background file embedding via Jina API, delegates to `ai_engine/services/rag_service.py` (inline thread, no subprocess)
 - `services/file_storage.py` — Cloudflare R2 storage with local filesystem fallback; auto-detects R2 via env vars
 - `services/rate_limiter.py` — In-memory sliding window: 20 req/hr per user, 50 req/5min global
 - `db/engine.py` — Shared SQLAlchemy engine for both layers (`NEON_DATABASE_URL` or `sqlite:///./dev.db`)
@@ -56,7 +56,7 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 - `services/fact_service.py` — User fact CRUD + per-session exclusion logic
 - `services/chat_history_service.py` — LangChain `SQLChatMessageHistory` wrapper with dedup
 - `services/langfuse_service.py` — Tracing via Langfuse 4.x API
-- `db/vector_store.py` — PGVectorStore for embeddings (no-op fallback for SQLite mode)
+- `db/vector_store.py` — PGVectorStore for embeddings via Jina API (no-op fallback for SQLite mode)
 - `db/models.py` — All AI-layer models: `ChatSessionModel`, `ConversationSummaryModel`, `UserFact`, `SessionFactExclusion`, `TokenUsage`, `AppConfig`, `PromptVersion`
 - `prompts/prompt_builder.py` — Assembles system messages from configurable prompt sections
 
@@ -126,7 +126,7 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 ## Chat Flows
 
 ### `POST /api/v1/chat/`
-1. RAG: `retrieve_context_docs` (via PGVectorStore, 3 docs via FastEmbed)
+1. RAG: `retrieve_context_docs` (via PGVectorStore, 3 docs via Jina embeddings)
 2. Compose system prompt from 7 configurable sections (role, objective, priority, rules, mode, tone, language)
 3. LLM → post-process `[NEEDS_INFO]` / `[USED_RAG_CONTEXT]` tokens
 
@@ -145,6 +145,7 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 | `GROQ_API_KEY` | Yes | — | LLM provider |
 | `SECRET_KEY` | Yes | — | JWT signing |
 | `NEON_DATABASE_URL` | No* | `sqlite:///./dev.db` | PostgreSQL DB (*required for production; SQLite is dev-only, PGVector/embeddings are no-op) |
+| `JINA_API_KEY` | Yes | — | Jina Embeddings API (get free at https://jina.ai/embeddings) |
 
 | `R2_ACCOUNT_ID` | No | — | Cloudflare R2 (file storage) |
 | `R2_ACCESS_KEY_ID` | No | — | Cloudflare R2 |

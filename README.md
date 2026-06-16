@@ -15,7 +15,7 @@ Built through iterative AI-assisted development (vibe coding). The system archit
 | **Backend** | FastAPI (Python 3.12), SQLAlchemy |
 | **Database** | Neon PostgreSQL (serverless), PGVector |
 | **AI / LLM** | LangChain + Groq (llama-3.3-70b-versatile, llama-3.1-8b-instant) |
-| **Embeddings** | FastEmbed (paraphrase-multilingual-MiniLM-L12-v2, 384-dim) |
+| **Embeddings** | Jina Embeddings API (jina-embeddings-v2-base-de, 768-dim, German-optimized) |
 | **Frontend** | React 19, Vite 8, Tailwind CSS 4, TypeScript 6 |
 | **File Storage** | Cloudflare R2 (falls back to local filesystem in dev) |
 | **Auth** | JWT (HS256, 30 min access / 7 day refresh) |
@@ -130,7 +130,7 @@ project/
 │   │   └── prompt_builder.py        # Assembles system messages from configurable sections
 │   └── db/
 │       ├── models.py                # Chat, facts, token usage models
-│       └── vector_store.py          # PGVector store (FastEmbed)
+│       └── vector_store.py          # PGVector store (Jina embeddings API)
 ├── frontend/                        # React SPA
 │   ├── src/
 │   │   ├── pages/                   # Chat, Admin, SavedInfo, Login/Register
@@ -177,7 +177,7 @@ Each message triggers two processes:
 
 ### Request Path (synchronous to user)
 1. Load user facts and session context (cached per session)
-2. Retrieve relevant legal documents from vector store (PGVector + FastEmbed)
+2. Retrieve relevant legal documents from vector store (PGVector + Jina embeddings)
 3. Compose system prompt from 7 configurable sections (role, objective, priority, rules, mode, tone, language)
 4. Send context (system prompt + summary + documents + history) to Groq LLM
 5. Return answer with citations OR indicate more info needed (`[NEEDS_INFO]`)
