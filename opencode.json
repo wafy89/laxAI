@@ -1,14 +1,14 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "opencode-go/qwen3.7-max",
+  "model": "opencode-go/glm-5.1",
   "small_model": "opencode-go/mimo-v2.5",
   "agent": {
     "build": {
-      "model": "opencode-go/deepseek-v4-pro",
+      "model": "opencode-go/minimax-m2.7",
       "description": "💻 Coding, implementing features, writing code"
     },
     "plan": {
-      "model": "opencode-go/kimi-k2.7",
+      "model": "opencode-go/glm-5.1",
       "description": "🧠 Discussion, reasoning, architecture, planning"
     },
     "title": {
@@ -23,8 +23,8 @@
   },
   "command": {
     "aa_summary": {
-      "description": "⭐ Kimi K2.7 — read & summarize project, save to .opencode/summary.md",
-      "model": "opencode-go/kimi-k2.7",
+      "description": "⭐ Kimi K2.6 — read & summarize project, save to .opencode/summary.md",
+      "model": "opencode-go/kimi-k2.6",
       "template": "Read and analyze: {{input}}. IMPORTANT: Skip these folders as they are not relevant: node_modules, .git, vendor, dist, build, __pycache__, .next, coverage, *.log, .cache. After your analysis, save the complete summary to .opencode/summary.md using the Write tool. Format it with clear sections: ## Overview, ## Key Files, ## Architecture, ## Dependencies"
     },
     "aa_debug": {
