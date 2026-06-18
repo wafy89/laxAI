@@ -14,10 +14,14 @@ interface ChatMessageProps {
 const FILE_ATTACHED_PREFIX = '[File attached] ';
 
 function sanitizeDisplayText(content: string): string {
-  // Strip [NEEDS_INFO] token and its JSON payload
-  const niIdx = content.indexOf('[NEEDS_INFO]');
-  if (niIdx !== -1) {
-    content = content.substring(0, niIdx).trim();
+  // Strip [NEEDS_INFO_START]...[NEEDS_INFO_END] block and everything between
+  const startIdx = content.indexOf('[NEEDS_INFO_START]');
+  const endIdx = content.indexOf('[NEEDS_INFO_END]');
+  if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+    content = content.substring(0, startIdx) + content.substring(endIdx + '[NEEDS_INFO_END]'.length);
+  } else if (startIdx !== -1) {
+    // Only start marker found, strip from start to end
+    content = content.substring(0, startIdx);
   }
   // Strip [USED_RAG_CONTEXT] token
   content = content.replace(/\[USED_RAG_CONTEXT\]/g, '');
