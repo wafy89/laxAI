@@ -10,6 +10,7 @@ langchain-core>=0.3.0
 langchain-community>=0.3.0
 langchain-groq>=0.2.0
 langchain-postgres>=0.0.0
+faiss-cpu>=1.8.0
 python-dotenv>=1.0.0
 pypdf>=6.11.0
 email-validator>=2.0.0
