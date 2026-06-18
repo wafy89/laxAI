@@ -18,7 +18,7 @@ def get_message_history(session_id: str) -> SQLChatMessageHistory:
 
 
 _FILE_MARKER = "[Uploaded File Content]\n"
-_NEEDS_INFO_MARKER = "[NEEDS_INFO]"
+_NEEDS_INFO_MARKER = "[NEEDS_INFO_START]"
 
 
 def _clean_for_display(content: str) -> str:
