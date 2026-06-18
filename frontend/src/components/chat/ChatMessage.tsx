@@ -13,13 +13,24 @@ interface ChatMessageProps {
 
 const FILE_ATTACHED_PREFIX = '[File attached] ';
 
+function sanitizeDisplayText(content: string): string {
+  // Strip [NEEDS_INFO] token and its JSON payload
+  const niIdx = content.indexOf('[NEEDS_INFO]');
+  if (niIdx !== -1) {
+    content = content.substring(0, niIdx).trim();
+  }
+  // Strip [USED_RAG_CONTEXT] token
+  content = content.replace(/\[USED_RAG_CONTEXT\]/g, '');
+  return content.trim();
+}
+
 export function ChatMessage({ role, content, citations, fileContent, onViewFile }: ChatMessageProps) {
   const [showCitations, setShowCitations] = useState(false);
   const [showFileDialog, setShowFileDialog] = useState(false);
   const isUser = role === 'user';
   const hasFile = isUser && content.startsWith(FILE_ATTACHED_PREFIX) && fileContent;
 
-  const displayText = hasFile ? content.slice(FILE_ATTACHED_PREFIX.length) : content;
+  const displayText = sanitizeDisplayText(hasFile ? content.slice(FILE_ATTACHED_PREFIX.length) : content);
 
   return (
     <>

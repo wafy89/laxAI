@@ -60,6 +60,9 @@ class NeededInfoRefinement(BaseModel):
 
 def extract_needed_info(response_text: str) -> list[str]:
     """Extract needed-info items from a [NEEDS_INFO] model response."""
+    import logging
+    _log = logging.getLogger(__name__)
+
     # Find the [NEEDS_INFO] marker and take everything after it
     marker = "[NEEDS_INFO]"
     idx = response_text.find(marker)
@@ -67,6 +70,7 @@ def extract_needed_info(response_text: str) -> list[str]:
         return []
     body = response_text[idx + len(marker):].strip()
     if not body:
+        _log.warning("extract_needed_info: empty body after [NEEDS_INFO]")
         return []
 
     # Preferred format: JSON list.
@@ -80,8 +84,8 @@ def extract_needed_info(response_text: str) -> list[str]:
             ])
             if items:
                 return items
-    except Exception:
-        pass
+    except Exception as e:
+        _log.debug("extract_needed_info: JSON parse failed: %s", e)
 
     # Fallback for non-JSON responses: keep bullet/numbered lines only.
     lines = [line.strip() for line in body.splitlines() if line.strip()]
@@ -95,9 +99,21 @@ def extract_needed_info(response_text: str) -> list[str]:
     if items:
         return _dedupe_items(items)
 
-    # Last fallback: one plain line
-    if "\n" not in body:
+    # Last fallback: if body has multiple lines, treat each non-empty line as a question
+    meaningful_lines = [
+        line.strip()
+        for line in lines
+        if len(line.strip()) > 3 and not line.strip().startswith("[")
+    ]
+    if meaningful_lines:
+        _log.info("extract_needed_info: using line-by-line fallback (%d lines)", len(meaningful_lines))
+        return _dedupe_items(meaningful_lines)
+
+    # Absolute last fallback: single plain line
+    if lines and "\n" not in body:
         return [body]
+
+    _log.warning("extract_needed_info: no items extracted from body=%r", body[:200])
     return []
 
 
@@ -138,7 +154,7 @@ def last_ai_requested_needed_info(messages: list[Any]) -> bool:
     for message in reversed(messages):
         if isinstance(message, AIMessage):
             content = message.content if isinstance(message.content, str) else str(message.content)
-            return content.strip().startswith("[NEEDS_INFO]")
+            return "[NEEDS_INFO]" in content
     return False
 
 
@@ -238,17 +254,25 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
         final_answer = response_text
         response_for_history = response_text
 
-        if response_text.strip().startswith("[NEEDS_INFO]"):
+        if "[NEEDS_INFO]" in response_text:
+            _log.info("NEEDS_INFO detected in LLM response (len=%d)", len(response_text))
             if followup_to_needed_info:
                 final_answer = response_text.replace("[NEEDS_INFO]", "", 1).strip()
             else:
                 needs_more_info = True
                 needed_info = extract_needed_info(response_text)
                 final_answer = build_needs_more_info_answer()
-                if needed_info:
-                    response_for_history = (
-                        f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
-                    )
+                if not needed_info:
+                    # Defensive fallback: LLM flagged NEEDS_INFO but questions couldn't be parsed.
+                    # Produce a generic prompt so the UX still shows the dialog.
+                    _log.warning("NEEDS_INFO flagged but no questions extracted; using fallback")
+                    needed_info = [
+                        "What additional details can you provide about your situation?",
+                        "What specific legal question are you trying to answer?",
+                    ]
+                response_for_history = (
+                    f"[NEEDS_INFO]\n{json.dumps(needed_info, ensure_ascii=False)}"
+                )
 
         if needs_more_info:
             citations = []

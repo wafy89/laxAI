@@ -47,7 +47,7 @@ def _latest_needed_info_from_history(messages: list[Any]) -> list[str]:
     for message in reversed(messages):
         if isinstance(message, AIMessage):
             content = message.content if isinstance(message.content, str) else str(message.content)
-            if content.strip().startswith("[NEEDS_INFO]"):
+            if "[NEEDS_INFO]" in content:
                 return extract_needed_info(content)
             return []
     return []
