@@ -1,0 +1,25 @@
+{
+  "cookies": [
+    {
+      "name": "access_token",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4ZjFiNGYwNS00OTVmLTQyMzMtYWM4NC1kYzZhMGEwOWUzYjIiLCJleHAiOjE3ODE3MTQwMzh9.uQWg8qC2W7jIYlM_EKskiIC_ltxor1VUWWS3niiFDsM",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1781714038.373,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "refresh_token",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4ZjFiNGYwNS00OTVmLTQyMzMtYWM4NC1kYzZhMGEwOWUzYjIiLCJleHAiOjE3ODIzMTcwMzgsInR5cGUiOiJyZWZyZXNoIn0.QMdUWxUcg_GShrSFU3J78RCXKBrs5hjduEgKdhfkWd0",
+      "domain": "localhost",
+      "path": "/api/v1/auth/refresh",
+      "expires": 1782317038.373,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}
