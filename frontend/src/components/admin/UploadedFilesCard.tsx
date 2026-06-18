@@ -35,12 +35,7 @@ export function UploadedFilesCard({ files, loading, error, onRefresh }: Uploaded
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const canReembed = (file: UploadedFileInfo) => {
-    if (file.embedding_status === 'pending' || file.embedding_status === 'error') return true;
-    if (file.embedding_status === 'processing') {
-      const elapsed = Date.now() - new Date(file.uploaded_at).getTime();
-      return elapsed > 3_600_000;
-    }
-    return false;
+    return file.embedding_status === 'error';
   };
 
   const handleDelete = async (fileId: string) => {

@@ -165,10 +165,16 @@ async def reembed_file(
         current_user: UserModel = Depends(get_current_admin_user),
         db: Session = Depends(get_db),
 ):
-    """Re-embed a file that is stuck in pending or error status."""
+    """Re-embed a file that failed. Only allowed when embedding_status is 'error'."""
     record = db.query(UploadedFileModel).filter(UploadedFileModel.id == file_id).first()
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+
+    if record.embedding_status != "error":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Re-embed is only allowed for files with failed embeddings",
+        )
 
     try:
         if not file_exists(record.file_path):
