@@ -78,38 +78,18 @@ def extract_needed_info(response_text: str) -> list[str]:
         _log.warning("extract_needed_info: empty body between markers")
         return []
 
-    # Preferred format: JSON list.
-    try:
-        parsed = json.loads(body)
-        if isinstance(parsed, list):
-            items = _dedupe_items([
-                str(item).strip()
-                for item in parsed
-                if isinstance(item, str) and item.strip()
-            ])
-            if items:
-                return items
-    except Exception as e:
-        _log.debug("extract_needed_info: JSON parse failed: %s", e)
-
-    # Fallback: line-by-line extraction
     lines = [line.strip() for line in body.splitlines() if line.strip()]
     items: list[str] = []
     for line in lines:
-        # Strip bullet/number prefixes
-        if line.startswith(("-", "*")) or re.match(r"^\d+[\)\.\s]", line):
-            cleaned = line.lstrip("-*0123456789. )").strip()
-            if cleaned:
-                items.append(cleaned)
-        elif len(line) > 3 and not line.startswith("["):
-            items.append(line)
+        cleaned = line.lstrip("-*0123456789. )").strip()
+        if len(cleaned) > 3:
+            items.append(cleaned)
 
-    if items:
-        _log.info("extract_needed_info: extracted %d items via fallback", len(items))
-        return _dedupe_items(items)
+    if not items:
+        _log.warning("extract_needed_info: no items extracted from body=%r", body[:200])
+        return []
 
-    _log.warning("extract_needed_info: no items extracted from body=%r", body[:200])
-    return []
+    return _dedupe_items(items)
 
 
 def _dedupe_items(items: list[str]) -> list[str]:
@@ -267,7 +247,7 @@ async def process_chat(user_id: str, session_id: str, prompt: str, file_context:
                         "What specific legal question are you trying to answer?",
                     ]
                 response_for_history = (
-                    f"[NEEDS_INFO_START]\n{json.dumps(needed_info, ensure_ascii=False)}\n[NEEDS_INFO_END]"
+                    f"[NEEDS_INFO_START]\n" + "\n".join(needed_info) + "\n[NEEDS_INFO_END]"
                 )
 
         if needs_more_info:
@@ -314,7 +294,7 @@ def retrieve_context_docs(prompt: str, k: int = 3) -> list[Any]:
 
     vector_store = get_documents_store()
     docs = vector_store.similarity_search(prompt, k=k)
-    return [doc for doc in docs if not doc.metadata.get("_init")]
+    return [doc for doc in docs if not doc.metadata.get("_init") and not doc.metadata.get("_deleted")]
 
 
 def build_citations(retrieved_docs: list[Any]) -> list[dict[str, Any]]:

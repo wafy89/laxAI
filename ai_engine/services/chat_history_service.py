@@ -22,7 +22,7 @@ _NEEDS_INFO_MARKER = "[NEEDS_INFO_START]"
 
 
 def _clean_for_display(content: str) -> str:
-    """Strip raw file content and [NEEDS_INFO] JSON from history display."""
+    """Strip raw file content and NEEDS_INFO markers from history display."""
     if _NEEDS_INFO_MARKER in content:
         return "The system needs more information to provide an accurate response."
     if content.startswith(_FILE_MARKER):

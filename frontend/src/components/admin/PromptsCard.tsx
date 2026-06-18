@@ -26,7 +26,7 @@ const PROMPT_DESCRIPTIONS: Record<string, string> = {
   chat_objective: 'The primary task the AI must accomplish.',
   chat_priority: 'What the AI should prioritize in its responses.',
   chat_rules: 'Hard rules and guardrails the AI must follow.',
-  chat_clarification: 'How to ask for missing information using [NEEDS_INFO] format.',
+  chat_clarification: 'How to ask for missing information using NEEDS_INFO_START/END markers.',
   chat_final_answer: 'Behavior when the user is providing requested details.',
   chat_tone: 'The voice and style of responses.',
   chat_language: 'How the AI handles language detection and matching.',

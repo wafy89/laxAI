@@ -6,7 +6,7 @@ from typing import List, Optional
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from ai_engine.db.vector_store import get_documents_store
+from ai_engine.db.vector_store import get_documents_store, save_documents_store
 
 
 def split_by_german_legal_structure(documents: List[Document]) -> List[Document]:
@@ -149,6 +149,7 @@ def load_and_embed_file(file_path: str, file_id: Optional[str] = None) -> dict:
     # Get vector store and add documents
     vector_store = get_documents_store()
     vector_store.add_documents(chunks)
+    save_documents_store(vector_store)
 
     return {
         "status": "success",

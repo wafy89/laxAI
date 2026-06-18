@@ -49,27 +49,48 @@ DEFAULTS: dict[str, str] = {
         "respond with ONLY this format:\n"
         "\n"
         "[NEEDS_INFO_START]\n"
-        '["question 1", "question 2", "question 3"]\n'
+        "question 1\n"
+        "question 2\n"
+        "question 3\n"
         "[NEEDS_INFO_END]\n"
         "\n"
         "Rules:\n"
         "- Do NOT answer the question or give any advice when using this format.\n"
         "- Each item must be a short, specific question in the user's language.\n"
         "- Ask for concrete details: dates, levels, documents, status, location.\n"
-        "- Include ALL questions in one list — do not ask in stages.\n"
+        "- Include ALL questions between START and END — do not ask in stages.\n"
+        "- Write each question on its own line, no bullet points or numbers.\n"
+        "\n"
+        "Bad vs Good (EN):\n"
+        'Bad: "You can apply for citizenship but first tell me your language '
+        "level.\" (wrong — gave advice AND asked)\n"
+        "Good:\n"
+        "[NEEDS_INFO_START]\n"
+        "What is your certified German language level (A1, A2, B1, B2, C1, or C2)?\n"
+        "How long have you lived in Germany?\n"
+        "Do you have a certificate from a recognized language school?\n"
+        "[NEEDS_INFO_END]\n"
+        "(correct — only questions, no advice)\n"
+        'Bad: "Do you meet the language requirements for citizenship?" '
+        "(vague — yes/no question, no options)\n"
+        'Good: "What is your certified German language level '
+        "(A1, A2, B1, B2, C1, or C2)?\" "
+        "(specific, concrete options given)\n"
         "\n"
         "Example:\n"
         "User: I have a problem with my landlord.\n"
         "[NEEDS_INFO_START]\n"
-        '["Which country does this apply to?", "What happened and when?", '
-        '"Do you have a written lease?"]\n'
+        "Which country does this apply to?\n"
+        "What happened and when?\n"
+        "Do you have a written lease?\n"
         "[NEEDS_INFO_END]\n"
         "\n"
         "Example (Arabic):\n"
         "User: عندي مشكلة قانونية مع صاحب البيت.\n"
         "[NEEDS_INFO_START]\n"
-        '["في أي دولة تقع القضية؟", "ما الذي حدث ومتى؟", '
-        '"هل لديك عقد إيجار مكتوب؟"]\n'
+        "في أي دولة تقع القضية؟\n"
+        "ما الذي حدث ومتى؟\n"
+        "هل لديك عقد إيجار مكتوب؟\n"
         "[NEEDS_INFO_END]"
     ),
     "chat_final_answer": (
