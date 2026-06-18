@@ -1,4 +1,5 @@
 """Shared FastAPI dependencies."""
+import os
 from fastapi import Depends, HTTPException, status
 
 from backend.core.auth import get_current_active_user
@@ -8,6 +9,8 @@ from backend.services.rate_limiter import user_limiter, global_limiter
 
 async def rate_limit(current_user: UserModel = Depends(get_current_active_user)):
     """Rate limiting dependency for chat endpoints."""
+    if os.getenv("DISABLE_RATE_LIMIT"):
+        return
     if not user_limiter.check(current_user.id):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

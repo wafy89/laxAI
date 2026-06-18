@@ -270,13 +270,10 @@ export function Chat() {
   const clearChat = async () => {
     if (messages.length === 0) return;
     try {
-      const session = await chatApi.createSession();
-      setSessions((prev) => [session, ...prev]);
-      setSearchParams({ session_id: session.id }, { replace: true });
-    } catch {
-      setMessages([]);
-      setNeedsInfo(null);
-    }
+      await chatApi.clearChatMessages(sessionId);
+    } catch { /* ignore */ }
+    setMessages([]);
+    setNeedsInfo(null);
   };
 
   const handleSelectSession = (id: string) => {
