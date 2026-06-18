@@ -158,3 +158,16 @@ When `frontend/dist/` exists, the app serves the built frontend on `/{path}` and
 - **SQLite dev mode is limited**: PGVector embedding operations are no-ops when using SQLite (vector search returns empty). Full functionality requires `NEON_DATABASE_URL`.
 - **Periodic cleanup**: A background task clears private sessions inactive for >1 hour (runs every 5 minutes).
 - **Schema migration in main.py**: `ALTER TABLE uploaded_files ADD COLUMN chunks_count INTEGER` runs at import time with silent catch for "column already exists". Not a proper migration system.
+
+## Language Preference
+
+Always respond to the user in Arabic. Keep programming terms, tool names, file paths, and code snippets in English. Use Unicode BiDi marks for RTL formatting as described below.
+
+## RTL Text Formatting
+
+When writing Arabic responses with mixed English text, always use Unicode BiDi Embedding marks:
+- Start each Arabic paragraph with \u202B (RLE ‫)
+- Wrap every English word/phrase with \u202A (LRE ‪) before and \u202C (PDF ‬) after
+- End each Arabic paragraph with \u202C (PDF ‬)
+
+This ensures correct text ordering in terminals without native RTL support.
